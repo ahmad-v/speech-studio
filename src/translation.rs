@@ -158,12 +158,13 @@ fn target_sentencepiece_id(target: &SentencePieceProcessor, piece: &str) -> Resu
     // model's unknown ID for absent pieces. Preserve the checked lookup
     // semantics: only accept that fallback when Marian actually emitted the
     // tokenizer's explicit unknown-token piece.
-    checked_target_piece_id(
-        piece,
-        target.piece_to_id(piece),
-        target.unk_id(),
-        target.id_to_piece(target.unk_id())?,
-    )
+    let unknown_id = target.unk_id();
+    let unknown_piece = target.id_to_piece(unknown_id).map_err(|error| {
+        Error::input(format!(
+            "Could not resolve target SentencePiece unknown token: {error}"
+        ))
+    })?;
+    checked_target_piece_id(piece, target.piece_to_id(piece), unknown_id, unknown_piece)
 }
 
 fn checked_target_piece_id(
