@@ -172,12 +172,26 @@ fn checked_target_piece_id(
     unknown_id: usize,
     unknown_piece: &str,
 ) -> Result<usize> {
-    if id == unknown_id && piece != unknown_piece {
+    if id == unknown_id {
+        if piece == unknown_piece {
+            return Err(Error::input(
+                "Marian generated an unknown-token marker; translation output is incomplete",
+            ));
+        }
         return Err(Error::input(format!(
             "Marian output token {piece:?} is absent from the target SentencePiece model"
         )));
     }
     Ok(id)
+}
+
+fn reject_source_unknown_token(token_id: usize, unknown_id: usize) -> Result<()> {
+    if token_id == unknown_id {
+        return Err(Error::input(
+            "English input contains text unsupported by the pinned SentencePiece vocabulary",
+        ));
+    }
+    Ok(())
 }
 
 fn app_root() -> Result<PathBuf> {
@@ -358,6 +372,7 @@ pub(crate) fn translate_english_to_french(text: &str, job: &Job) -> Result<Strin
         .map_err(|error| Error::input(format!("Could not tokenize English text: {error}")))?;
     let mut input_tokens = Vec::with_capacity(source_piece_ids.len() + 1);
     for source_id in source_piece_ids {
+        reject_source_unknown_token(source_id, source.unk_id())?;
         let piece = source
             .id_to_piece(source_id)
             .map_err(|error| Error::input(format!("Could not resolve English token: {error}")))?;
@@ -517,11 +532,17 @@ mod tests {
     fn target_piece_lookup_rejects_piece_to_id_unknown_fallback() {
         // sentencepiece-rs `piece_to_id` returns unk_id for a missing token.
         assert!(checked_target_piece_id("missing", 0, 0, "<unk>").is_err());
-        assert_eq!(checked_target_piece_id("<unk>", 0, 0, "<unk>").unwrap(), 0);
+        assert!(checked_target_piece_id("<unk>", 0, 0, "<unk>").is_err());
         assert_eq!(
             checked_target_piece_id("▁bonjour", 7, 0, "<unk>").unwrap(),
             7
         );
+    }
+
+    #[test]
+    fn source_unknown_sentencepiece_tokens_are_rejected() {
+        assert!(reject_source_unknown_token(0, 0).is_err());
+        assert!(reject_source_unknown_token(1, 0).is_ok());
     }
 
     #[test]
