@@ -405,14 +405,42 @@
       "description": "Editable native English-to-French text translation with Candle Marian inference and a separate hash-verified offline OPUS-MT pack; bounded input/output and cancellation between generated tokens",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Pinned PyTorch 2.5.1+cpu, safetensors 0.6.2, packaging 25.0 and NumPy 1.26.4 conversion verifies the 300,827,685-byte upstream SHA and tied Marian embedding aliases, yielding a pinned 300,803,144-byte safetensors asset. Hosted pack assembly succeeded but its inference smoke exposed a tokenizer/model vocabulary ID mismatch. The runtime now remaps through the upstream pinned vocab.json; mapping regression tests and four packer safety tests pass. Hosted inference, GUI compilation, cross-target checks and translation-quality validation remain pending."
+      "fixture_status": "Pinned PyTorch 2.5.1+cpu, safetensors 0.6.2, packaging 25.0 and NumPy 1.26.4 conversion verifies the 300,827,685-byte upstream SHA and tied Marian embedding aliases, yielding a pinned 300,803,144-byte safetensors asset. Hosted pack assembly succeeded but its inference smoke exposed a tokenizer/model vocabulary ID mismatch. The runtime now remaps through the upstream pinned vocab.json; mapping regression tests and four packer safety tests pass. Hosted pack inference run 46197344602 compiled the engine, produced “Bonjour.” for “Good morning.”, passed the lexical assertion, and made no network connection; GUI compilation, cross-target checks and broad translation-quality validation remain pending."
     },
     {
       "operation": "verify-translation-pack",
       "description": "Check the application-relative converted OPUS-MT safetensors model, source revision/hash provenance, config, SentencePiece vocabularies, model card, Apache license and third-party notice against exact pinned hashes",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Packer tests cover manifest agreement, altered-asset and archive-path rejection, verified extraction and no-overwrite behavior. A real converted 280 MB pack was assembled, verified, and installed locally. Runtime Candle verification and clean-host offline inference remain pending."
+      "fixture_status": "Packer tests cover manifest agreement, altered-asset and archive-path rejection, verified extraction and no-overwrite behavior. A real converted 280 MB pack was assembled, verified, and installed locally. The clean-host pack run 46197344602 verified the installed pack and generated “Bonjour.” offline; broad translation quality and native target coverage remain pending."
+    },
+    {
+      "operation": "verify-diarization-pack",
+      "description": "Verify application-relative pyannote and 3D-Speaker model assets and notices against pinned sizes and SHA-256 hashes",
+      "status": "implemented-unverified",
+      "targets": [],
+      "fixture_status": "Model pack assembly and packaging safety tests passed; this session adds operation and native workspace integration. Hosted compile, installed-pack inference and reference quality checks pending."
+    },
+    {
+      "operation": "diarize-speakers",
+      "description": "Run bounded offline sherpa-onnx speaker diarization on mono 16 kHz PCM16 WAV, up to ten minutes, and emit recording-local speaker turns",
+      "status": "implemented-unverified",
+      "targets": [],
+      "fixture_status": "Engine and model adapters are present; actual installed-pack inference and reference corpus DER measurements pending."
+    },
+    {
+      "operation": "diarize-transcript",
+      "description": "Map detected speaker turns to transcript cues by maximum overlap and write a versioned speaker-labeled JSON document",
+      "status": "implemented-unverified",
+      "targets": [],
+      "fixture_status": "Cue overlap, deterministic ties, unlabeled gaps, serialization, manual renaming and reassignment are unit-tested; native hosted compilation pending."
+    },
+    {
+      "operation": "edit-diarized-transcript",
+      "description": "Rename recording-local speaker labels and manually reassign or clear cue speaker indices while preserving source transcript text",
+      "status": "implemented-unverified",
+      "targets": [],
+      "fixture_status": "Bounds and JSON round-trip fixtures pass; native application and hosted verification pending."
     }
   ]
 }

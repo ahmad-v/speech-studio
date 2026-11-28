@@ -72,9 +72,12 @@ conversion.
 - Output generation is limited to 384 tokens; inference checks cancellation
   between generated tokens.
 - Output exports use create-new semantics and preserve any existing file.
-- The pack assembles and verifies, but its hosted inference smoke exposed
-  incorrect SentencePiece-to-model token-ID handling. The remapping correction
-  is under verification; clean-pack inference must pass before this capability
-  can be accepted. Multilingual-quality benchmarks remain unmeasured.
+- Hosted clean-pack run 46197344602 compiled the translation feature, installed
+  the verified pack, translated “Good morning.” to “Bonjour.”, passed the
+  lexical assertion, and observed no network connection. The workflow then
+  failed during setup-python cache cleanup because caching was configured while
+  pip cache writes were disabled; that cleanup failure does not invalidate the
+  inference-step evidence. Broad multilingual-quality benchmarks remain
+  unmeasured.
 - The current model covers English-to-French only. It is not a general
   multilingual translation engine, and it is not a speech translation model.
