@@ -41,5 +41,6 @@ translation = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "d
 tempfile = "=3.19.1"
 
 [patch.crates-io]
+gemm-common = { path = "vendor/gemm-common-0.18.2" }
 whisper-rs-sys = { path = "vendor/whisper-rs-sys" }
 sherpa-onnx-sys = { path = "vendor/sherpa-onnx-sys" }
