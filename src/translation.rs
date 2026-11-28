@@ -153,6 +153,33 @@ fn vocabulary_id_for_piece(piece: &str, token_to_id: &HashMap<String, usize>) ->
     u32::try_from(id).map_err(|_| Error::input("Marian token ID exceeds the supported range"))
 }
 
+fn target_sentencepiece_id(target: &SentencePieceProcessor, piece: &str) -> Result<usize> {
+    // sentencepiece-rs 0.2.2 exposes `piece_to_id`, which falls back to the
+    // model's unknown ID for absent pieces. Preserve the checked lookup
+    // semantics: only accept that fallback when Marian actually emitted the
+    // tokenizer's explicit unknown-token piece.
+    checked_target_piece_id(
+        piece,
+        target.piece_to_id(piece),
+        target.unk_id(),
+        target.id_to_piece(target.unk_id())?,
+    )
+}
+
+fn checked_target_piece_id(
+    piece: &str,
+    id: usize,
+    unknown_id: usize,
+    unknown_piece: &str,
+) -> Result<usize> {
+    if id == unknown_id && piece != unknown_piece {
+        return Err(Error::input(format!(
+            "Marian output token {piece:?} is absent from the target SentencePiece model"
+        )));
+    }
+    Ok(id)
+}
+
 fn app_root() -> Result<PathBuf> {
     std::env::current_exe()?
         .parent()
@@ -416,11 +443,7 @@ pub(crate) fn translate_english_to_french(text: &str, job: &Job) -> Result<Strin
             let piece = id_to_piece.get(*model_id).ok_or_else(|| {
                 Error::input("Marian decoder returned a token outside vocab.json")
             })?;
-            target.try_piece_to_id(piece).ok_or_else(|| {
-                Error::input(format!(
-                    "Marian output token {piece:?} is absent from the target SentencePiece model"
-                ))
-            })
+            target_sentencepiece_id(&target, piece)
         })
         .collect::<Result<Vec<_>>>()?;
     let translated = target
@@ -488,6 +511,17 @@ mod tests {
         assert!(parse_model_vocabulary(non_contiguous_ids, 2).is_err());
         let missing_piece = HashMap::from([(String::from("known"), 1)]);
         assert!(vocabulary_id_for_piece("unknown", &missing_piece).is_err());
+    }
+
+    #[test]
+    fn target_piece_lookup_rejects_piece_to_id_unknown_fallback() {
+        // sentencepiece-rs `piece_to_id` returns unk_id for a missing token.
+        assert!(checked_target_piece_id("missing", 0, 0, "<unk>").is_err());
+        assert_eq!(checked_target_piece_id("<unk>", 0, 0, "<unk>").unwrap(), 0);
+        assert_eq!(
+            checked_target_piece_id("▁bonjour", 7, 0, "<unk>").unwrap(),
+            7
+        );
     }
 
     #[test]
