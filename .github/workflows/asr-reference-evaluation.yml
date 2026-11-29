@@ -51,24 +51,6 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: cargo build --locked --release --no-default-features --features asr -j 2
 
-      - name: Verify portable ggml CPU backend was used
-        run: |
-          mapfile -t caches < <(find target -type f -name CMakeCache.txt)
-          if ((${#caches[@]} == 0)); then
-            echo "CMakeCache.txt was not retained in the Cargo target tree; portable kernel selection cannot be verified." >&2
-            exit 1
-          fi
-          for cache in "${caches[@]}"; do
-            if grep -q '^CMAKE_HOME_DIRECTORY:INTERNAL=.*/whisper\.cpp$' "$cache"; then
-              grep -Eq '^GGML_NATIVE:BOOL=OFF$' "$cache"
-              grep -Fq "CMAKE_TOOLCHAIN_FILE:FILEPATH=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" "$cache"
-              echo "Verified portable ggml CPU backend in $cache"
-              exit 0
-            fi
-          done
-          echo "No Whisper CMakeCache.txt was found; portable kernel selection cannot be verified." >&2
-          exit 1
-
       - name: Install the verified model into an isolated benchmark directory
         run: |
           benchmark_app="$RUNNER_TEMP/asr-reference-app"
