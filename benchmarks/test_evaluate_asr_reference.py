@@ -1,6 +1,10 @@
+import hashlib
+import json
 import unittest
+import wave
+from pathlib import Path
 
-from evaluate_asr_reference import normalize_words, scores, transcript_text
+from evaluate_asr_reference import REFERENCE_MANIFEST, normalize_words, scores, transcript_text
 
 
 class AsrReferenceMetricTests(unittest.TestCase):
@@ -42,6 +46,17 @@ class AsrReferenceMetricTests(unittest.TestCase):
             scores("Ask not what you can do Your country", transcript_text(srt))["wer"],
             0.0,
         )
+
+    def test_pinned_archival_fixture_matches_its_manifest(self):
+        manifest = json.loads(REFERENCE_MANIFEST.read_text(encoding="utf-8"))
+        audio = REFERENCE_MANIFEST.parent / manifest["audio_file"]
+        self.assertEqual(audio.stat().st_size, manifest["audio_bytes"])
+        self.assertEqual(hashlib.sha256(audio.read_bytes()).hexdigest(), manifest["audio_sha256"])
+        with wave.open(str(audio), "rb") as sample:
+            self.assertEqual(sample.getframerate(), manifest["sample_rate_hz"])
+            self.assertEqual(sample.getnchannels(), manifest["channels"])
+            self.assertEqual(sample.getnframes() / sample.getframerate(), manifest["duration_seconds"])
+        self.assertGreater(len(normalize_words(manifest["reference_text"])), 150)
 
 
 if __name__ == "__main__":

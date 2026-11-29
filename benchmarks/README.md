@@ -1,12 +1,24 @@
 # ASR reference evaluation
 
-`evaluate_asr_reference.py` scores one pinned English Tiny inference against the reference transcript for the 11-second `jfk.wav` sample already used by this project. It writes the audio/model SHA-256, model revision, normalized WER and CER, wall time, real-time factor, and Linux child peak RSS into a JSON record. Scoring is case-insensitive and removes punctuation; CER also ignores whitespace. The workflow observes IP network syscalls during inference and uploads the raw output and trace.
+`evaluate_asr_reference.py` runs the installed English Whisper Tiny model against one reproducible English speech excerpt. It records model and fixture hashes, normalized WER/CER, wall time, real-time factor, and child peak RSS. It also records exactly what was not measured. Scoring case-folds Unicode, removes punctuation and whitespace boundaries for word tokenization, and computes CER over alphanumeric characters without spaces.
 
-The fixture URL is pinned to `ggml-org/whisper.cpp` commit `79b11911d9d38c4be2fc7dc8b4efeff3324c090f`; its expected SHA-256 is `59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e`. The media is fetched only for evaluation, is not copied into the workflow artifact, and is not included in packages. The upstream repository license is not assumed to cover the audio media itself. This single sample is a reproducibility and metric smoke check, not a representative accuracy claim. It does not measure multilingual quality, timestamp alignment, noise robustness, silence classification, or device behavior.
+## Reference media and rights
 
-Run the evaluation from a directory with the pinned English model installed beside an ASR-enabled `speech-studio` binary:
+The checked-in 141-second mono PCM fixture is derived from the opening of the John F. Kennedy inaugural address recording held by the [John F. Kennedy Presidential Library and Museum](https://commons.wikimedia.org/wiki/File:JFK_inaugural_address.ogg?oldid=1302604457). Wikimedia Commons identifies the source recording as a U.S. government work, states that it is public domain, and applies the Public Domain Mark 1.0. The fixture manifest records the source Ogg SHA-256, derived WAV SHA-256, conversion parameters, duration, transcript source, and limitations. The short excerpt is retained in the repository so evaluation does not depend on a mutable external sample URL.
+
+The reference text is taken from the speech transcript associated with that same archival recording. This is one English speaker and one historical recording condition; it is a reproducibility and quality measurement, not a multilingual, noise-robustness, or population-level accuracy claim. There are no independently aligned word boundaries, so timestamp accuracy is not measured. Silence/noise robustness and physical audio devices are not assessed.
+
+## Workflow
+
+Run the manually dispatched **Offline ASR reference evaluation** workflow on Linux x64. It builds the locked ASR CLI and pinned Tiny English model, verifies the fixture SHA-256, measures actual inference under network syscall tracing, and uploads metrics plus model/reference manifests. The audio fixture is not copied into the workflow artifact. The workflow’s no-IP-network check is separate from recognition quality.
+
+The first 11-second `whisper.cpp` sample was used for the initial runner smoke. Its rights lineage was not documented by that repository, so those historical metrics are not treated as v1.3 scientific acceptance evidence. The reproducible fixture now uses the archival public-domain source above.
+
+Run locally in a directory with the pinned English model installed beside an ASR-enabled binary:
 
 ```sh
 python3 benchmarks/evaluate_asr_reference.py \
-  target/release/speech-studio /path/to/jfk.wav dist/asr-reference/metrics.json
+  target/release/speech-studio \
+  benchmarks/fixtures/jfk-inaugural-first-141s.wav \
+  dist/asr-reference/metrics.json
 ```

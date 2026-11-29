@@ -53,23 +53,29 @@ jobs:
             "$RUNNER_TEMP/asr-model-packs/whisper-tiny-en.zip" \
             target/release --model-id whisper-tiny-en
 
-      - name: Fetch and verify pinned reference audio
+      - name: Verify public-domain archival reference audio
         run: |
           mkdir -p dist/asr-reference
-          curl --fail --location --retry 3 \
-            https://raw.githubusercontent.com/ggml-org/whisper.cpp/79b11911d9d38c4be2fc7dc8b4efeff3324c090f/samples/jfk.wav \
-            --output "$RUNNER_TEMP/jfk.wav"
-          printf '%s  %s\n' \
-            59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e \
-            "$RUNNER_TEMP/jfk.wav" | sha256sum --check
+          fixture=benchmarks/fixtures/jfk-inaugural-first-141s.wav
+          expected=$(python3 -c 'import json; print(json.load(open("benchmarks/fixtures/jfk-inaugural-first-141s.json"))["audio_sha256"])')
+          printf '%s  %s\n' "$expected" "$fixture" | sha256sum --check
+          python3 - <<'PY'
+          import json, wave
+          manifest=json.load(open('benchmarks/fixtures/jfk-inaugural-first-141s.json', encoding='utf-8'))
+          with wave.open('benchmarks/fixtures/'+manifest['audio_file'], 'rb') as audio:
+              assert audio.getframerate() == manifest['sample_rate_hz']
+              assert audio.getnchannels() == manifest['channels']
+              assert audio.getnframes() / audio.getframerate() == manifest['duration_seconds']
+          PY
           cp packaging/whisper-model/manifest.json dist/asr-reference/model-manifest.json
+          cp benchmarks/fixtures/jfk-inaugural-first-141s.json dist/asr-reference/reference-manifest.json
 
       - name: Measure WER, CER, wall time, memory and offline network calls
         run: |
           strace -f -e trace=network -o dist/asr-reference/network.trace \
             python3 benchmarks/evaluate_asr_reference.py \
               target/release/speech-studio \
-              "$RUNNER_TEMP/jfk.wav" \
+              benchmarks/fixtures/jfk-inaugural-first-141s.wav \
               dist/asr-reference/metrics.json
           if grep -E 'AF_INET|AF_INET6|sin_port|sin6_port' dist/asr-reference/network.trace; then
             echo 'Inference attempted an IP network operation' >&2

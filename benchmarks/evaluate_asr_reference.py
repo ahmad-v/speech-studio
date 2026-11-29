@@ -15,8 +15,8 @@ import unicodedata
 import wave
 from pathlib import Path
 
-REFERENCE = "And so, my fellow Americans, ask not what your country can do for you; ask what you can do for your country."
 MODEL_MANIFEST = Path(__file__).parents[1] / "packaging/whisper-model/manifest.json"
+REFERENCE_MANIFEST = Path(__file__).with_name("fixtures") / "jfk-inaugural-first-141s.json"
 
 
 def normalize_words(text: str) -> list[str]:
@@ -87,14 +87,20 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite benchmark output: {output}")
     manifest = json.loads(MODEL_MANIFEST.read_text(encoding="utf-8"))
+    fixture = json.loads(REFERENCE_MANIFEST.read_text(encoding="utf-8"))
     digest = hashlib.sha256(audio.read_bytes()).hexdigest()
-    expected_audio_digest = "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e"
-    if digest != expected_audio_digest:
+    if digest != fixture["audio_sha256"]:
         raise ValueError("Reference audio does not match its pinned SHA-256")
+    if audio.stat().st_size != fixture["audio_bytes"]:
+        raise ValueError("Reference audio does not match its pinned byte length")
     with wave.open(str(audio), "rb") as source:
         duration = source.getnframes() / source.getframerate()
         sample_rate = source.getframerate()
         channels = source.getnchannels()
+    if (duration, sample_rate, channels) != (
+        fixture["duration_seconds"], fixture["sample_rate_hz"], fixture["channels"]
+    ):
+        raise ValueError("Reference audio does not match the pinned WAV format and duration")
     started = time.perf_counter()
     process = subprocess.run(
         [str(binary), "--cli", "transcribe", str(audio), "", ""],
@@ -120,6 +126,7 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
     record = {
         "schema_version": 1,
         "evaluation": "single_reference_fixture",
+        "fixture_id": fixture["fixture_id"],
         "engine": "whisper-rs",
         "model": {
             "id": manifest["id"],
@@ -134,9 +141,9 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
             "sample_rate_hz": sample_rate,
             "channels": channels,
         },
-        "reference_text": REFERENCE,
+        "reference_text": fixture["reference_text"],
         "hypothesis_text": hypothesis,
-        "scores": scores(REFERENCE, hypothesis),
+        "scores": scores(fixture["reference_text"], hypothesis),
         "runtime": {
             "wall_seconds": elapsed,
             "real_time_factor": elapsed / max(duration, 1e-9),
@@ -151,10 +158,12 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
             "physical audio devices",
         ],
         "provenance": {
-            "audio_source": "ggml-org/whisper.cpp samples/jfk.wav at commit 79b11911d9d38c4be2fc7dc8b4efeff3324c090f",
-            "audio_sha256": expected_audio_digest,
-            "rights_note": "Reference media is fetched from the pinned upstream sample for evaluation and is not bundled; the upstream repository license is not assumed to cover the audio media itself.",
-            "reference_note": "Transcript is normalized only for case, punctuation, and whitespace when scoring; audio is not independently redistributed.",
+            **fixture["source_recording"],
+            "derived_audio_sha256": digest,
+            "transcript_source": fixture["transcript_source"],
+            "rights_note": fixture["source_recording"]["rights"],
+            "reference_note": "The local WAV fixture is distributed solely as a public-domain reproducibility sample; scoring normalizes case and punctuation, and ignores whitespace for CER.",
+            "limitations": fixture["limitations"],
         },
     }
     output.parent.mkdir(parents=True, exist_ok=True)
