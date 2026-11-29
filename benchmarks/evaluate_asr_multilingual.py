@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -131,6 +132,11 @@ def evaluate(binary: Path, prepared_manifest: Path, output: Path) -> dict:
         total_char_errors = sum(item["scores"]["character_errors"] for item in records)
         duration = sum(item["duration_seconds"] for item in records)
         elapsed = sum(item["runtime"]["wall_seconds"] for item in records)
+        gender_labels = Counter(
+            item["dataset_gender_label"]
+            for item in records
+            if item.get("dataset_gender_label") is not None
+        )
         per_language[locale] = {
             "language": records[0]["language"], "sample_count": len(records),
             "word_errors": total_word_errors, "reference_words": total_words,
@@ -140,6 +146,7 @@ def evaluate(binary: Path, prepared_manifest: Path, output: Path) -> dict:
             "total_audio_seconds": duration, "inference_wall_seconds": elapsed,
             "real_time_factor": elapsed / max(duration, 1e-9),
             "maximum_sampled_process_rss_kib": max(item["runtime"]["sampled_peak_process_rss_kib"] for item in records),
+            "dataset_gender_labels": dict(sorted(gender_labels.items())),
         }
 
     record = {

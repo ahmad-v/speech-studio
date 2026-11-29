@@ -48,7 +48,11 @@ def float_wav_bytes(samples):
 class FleursPreparationTests(unittest.TestCase):
     def test_manifest_pins_immutable_cc_by_fleurs_assets(self):
         data = read_manifest()
+        legacy = read_manifest(Path(__file__).with_name("fixtures") / "fleurs-multilingual-v1.json")
         self.assertEqual(data["license"], "CC-BY-4.0")
+        self.assertEqual(data["limits"]["samples_per_language"], 20)
+        self.assertEqual(legacy["limits"]["samples_per_language"], 3)
+        self.assertNotEqual(data["sample_selection"], legacy["sample_selection"])
         self.assertEqual(len(data["dataset_revision"]), 40)
         self.assertEqual({language["locale"] for language in data["languages"]},
                          {"de_de", "fr_fr", "it_it", "es_419"})

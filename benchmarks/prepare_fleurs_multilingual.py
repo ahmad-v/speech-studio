@@ -20,7 +20,7 @@ import urllib.request
 import urllib.error
 import wave
 
-MANIFEST = Path(__file__).with_name("fixtures") / "fleurs-multilingual-v1.json"
+MANIFEST = Path(__file__).with_name("fixtures") / "fleurs-multilingual-v2.json"
 DATASET_HOST = "huggingface.co"
 USER_AGENT = "Speech-Studio-FLEURS-Benchmark/1"
 
@@ -107,6 +107,8 @@ def read_manifest(path: Path = MANIFEST) -> dict:
     revision = data.get("dataset_revision", "")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("FLEURS revision must be a full immutable commit SHA")
+    if not 2 <= data.get("limits", {}).get("samples_per_language", 0) <= 100:
+        raise ValueError("sample count must be between 2 and 100 per locale")
     if len(data.get("languages", [])) < 2:
         raise ValueError("multilingual evaluation requires at least two pinned locales")
     return data
