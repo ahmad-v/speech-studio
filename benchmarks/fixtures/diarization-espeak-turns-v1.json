@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "fixture_id": "espeak-ng-synthetic-two-speaker-turns-v1",
+  "description": "Four sequential, non-overlapping synthetic English speech turns with independent speaker and sample boundaries generated from the fixture recipe.",
+  "text_license": "CC0-1.0",
+  "audio_license_and_provenance": "Audio is generated ephemerally in the hosted workflow with eSpeak NG. The eSpeak NG engine and bundled voice data are distributed under GPL-3.0-or-later; the generated WAV is not checked in or uploaded. This controlled synthetic fixture is a software regression reference, not a natural-speech benchmark.",
+  "engine_source": "https://github.com/espeak-ng/espeak-ng",
+  "sample_rate_hz": 16000,
+  "silence_between_turns_ms": 800,
+  "turns": [
+    {
+      "speaker_id": "speaker_a",
+      "voice": "en-us+m1",
+      "text": "The first voice begins a short recording with a clear sentence."
+    },
+    {
+      "speaker_id": "speaker_b",
+      "voice": "en+f2",
+      "text": "A second voice answers after a quiet pause in the recording."
+    },
+    {
+      "speaker_id": "speaker_a",
+      "voice": "en-us+m1",
+      "text": "The first voice returns and describes another simple example."
+    },
+    {
+      "speaker_id": "speaker_b",
+      "voice": "en+f2",
+      "text": "The second voice closes the controlled diarization example."
+    }
+  ],
+  "scoring_policy": {
+    "metric": "diarization error rate",
+    "frame_ms": 10,
+    "collar_ms": 250,
+    "collar_rule": "Exclude a 250 ms half-window around every reference turn start and end; excluded frames are not included in the denominator.",
+    "overlap_rule": "Ignore any frame with more than one reference speaker active. This fixture is intentionally sequential and should contain no overlap.",
+    "speaker_mapping": "Choose the one-to-one hypothesis-to-reference speaker mapping that maximizes time-weighted overlap; speaker IDs are recording-local and have no personal identity meaning."
+  }
+}
