@@ -70,6 +70,27 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
         self.assertIn("multilingual accuracy", result["not_measured"])
         self.assertTrue(any("One English recording" in item for item in result["limitations"]))
 
+    def test_80_record_multilingual_result_preserves_per_language_evidence(self):
+        root = Path(__file__).parent
+        result = json.loads(
+            (root / "results/asr-whisper-tiny-multilingual-fleurs-dev-80-2026-11-29-run46289941079.json").read_text()
+        )
+        self.assertEqual(result["workflow"]["run_id"], 46289941079)
+        self.assertEqual(result["workflow"]["artifact_zip_sha256"], "a633b3aead07cec319dd0f895c5deb3ec484423af3fde2eb18f5be7284ef2c42")
+        self.assertEqual(result["model"]["sha256"], "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21")
+        self.assertEqual(result["dataset"]["sample_count"], 80)
+        metrics = result["language_metrics"]
+        self.assertEqual({item["samples"] for item in metrics.values()}, {20})
+        self.assertEqual(metrics["de_de"]["word_errors"], 88)
+        self.assertEqual(metrics["fr_fr"]["character_errors"], 389)
+        for item in metrics.values():
+            self.assertAlmostEqual(item["wer"], item["word_errors"] / item["reference_words"])
+            self.assertAlmostEqual(
+                item["cer"], item["character_errors"] / item["reference_characters_without_spaces"]
+            )
+        self.assertIn("language-identification accuracy", result["not_measured"])
+        self.assertTrue(any("not a population-representative" in item for item in result["limitations"]))
+
 
 if __name__ == "__main__":
     unittest.main()

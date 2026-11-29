@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "evaluation": "pinned_multilingual_reference_sample",
+  "workflow": {
+    "run_id": 46289941079,
+    "run_url": "https://github.com/ahmad-v/speech-studio/actions/runs/46289941079",
+    "source_commit": "1af25793d791908c31fa8ac53c387f5d91af7278",
+    "job_id": 141431044489,
+    "artifact_id": 15321539010,
+    "artifact_url": "https://github.com/ahmad-v/speech-studio/actions/runs/46289941079/artifacts/15321539010",
+    "artifact_zip_sha256": "a633b3aead07cec319dd0f895c5deb3ec484423af3fde2eb18f5be7284ef2c42",
+    "artifact_retention_days": 30,
+    "offline_evidence": "Passed; strace found no IPv4/IPv6 network operations during inference."
+  },
+  "model": {
+    "id": "whisper-tiny-multilingual",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+    "license": "MIT",
+    "license_source_revision": "86098128c0b4f24f0e2aa2994de830614b474227"
+  },
+  "dataset": {
+    "id": "google/fleurs",
+    "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "split": "dev",
+    "license": "CC-BY-4.0",
+    "citation": "Conneau et al., FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech, arXiv:2205.12446 (2022)",
+    "reference_manifest": "benchmarks/fixtures/fleurs-multilingual-v2.json",
+    "reference_manifest_sha256": "933c01a7ea04413a839412d1e9ca9e2666b9cb4c721aea1f7fdd244cb2e84ab1",
+    "selection": "First 20 valid records in each pinned locale dev.tsv, deterministic row order, fixed before inference.",
+    "sample_count": 80,
+    "audio_normalization": "Validated RIFF/WAVE to 16 kHz mono signed PCM16; PCM16 payloads retained; IEEE float32 samples clamped to [-1,1], rounded after scaling by 32768, and saturated to signed 16-bit range.",
+    "scoring_normalization": "NFC Unicode case-folding; tokens are Unicode alphanumeric runs; CER uses those characters without spaces or punctuation."
+  },
+  "execution": {
+    "runner": "GitHub-hosted ubuntu-24.04 x86_64",
+    "build": "Locked optimized release CPU build of whisper-rs/whisper.cpp; portable GGML kernels",
+    "inference_threads": 2,
+    "network_trace": "strace monitored IP syscalls during inference; no IPv4/IPv6 operations observed.",
+    "rss_sampling_interval_ms": 50,
+    "rss_measurement": "Per-child /proc VmRSS polling; brief peaks may be missed."
+  },
+  "language_metrics": {
+    "de_de": {
+      "language": "German", "samples": 20,
+      "word_errors": 88, "reference_words": 371, "wer": 0.2371967654986523,
+      "character_errors": 171, "reference_characters_without_spaces": 2138, "cer": 0.07998129092609915,
+      "audio_seconds": 228.72, "inference_wall_seconds": 40.785230592000005,
+      "real_time_factor": 0.17831947618048272, "maximum_sampled_process_rss_kib": 297628
+    },
+    "es_419": {
+      "language": "Latin American Spanish", "samples": 20,
+      "word_errors": 85, "reference_words": 491, "wer": 0.17311608961303462,
+      "character_errors": 133, "reference_characters_without_spaces": 2466, "cer": 0.05393349553933496,
+      "audio_seconds": 235.02, "inference_wall_seconds": 41.23717442800006,
+      "real_time_factor": 0.17546240502084953, "maximum_sampled_process_rss_kib": 296956
+    },
+    "fr_fr": {
+      "language": "French", "samples": 20,
+      "word_errors": 207, "reference_words": 475, "wer": 0.4357894736842105,
+      "character_errors": 389, "reference_characters_without_spaces": 2387, "cer": 0.16296606619187265,
+      "audio_seconds": 187.2, "inference_wall_seconds": 41.59555382299999,
+      "real_time_factor": 0.22219847127670936, "maximum_sampled_process_rss_kib": 296820
+    },
+    "it_it": {
+      "language": "Italian", "samples": 20,
+      "word_errors": 172, "reference_words": 512, "wer": 0.3359375,
+      "character_errors": 282, "reference_characters_without_spaces": 2658, "cer": 0.10609480812641084,
+      "audio_seconds": 316.86, "inference_wall_seconds": 42.554112447999955,
+      "real_time_factor": 0.1342994144038375, "maximum_sampled_process_rss_kib": 297888
+    }
+  },
+  "not_measured": [
+    "language-identification accuracy",
+    "independently aligned word timestamp accuracy",
+    "noise or silence robustness",
+    "speaker diversity or speaker-level variation",
+    "physical audio device behavior"
+  ],
+  "limitations": [
+    "These are per-language results for a deterministic 20-record sample from controlled read speech, not a population-representative accuracy claim.",
+    "FLEURS metadata does not establish unique speaker identity, so 80 records do not imply 80 distinct speakers.",
+    "Do not collapse the heterogeneous per-language results into a general multilingual accuracy claim.",
+    "The temporary workflow artifact contains per-sample references, hypotheses, audio hashes, model manifest and prepared reference manifest. It expires after 30 days; this committed file preserves the aggregate measurements and source-manifest hash.",
+    "The workflow verified offline inference. Reference acquisition is a separate networked preparation step before inference."
+  ]
+}
