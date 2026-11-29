@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "evaluation": "pinned_multilingual_reference_pilot",
+  "workflow_run": "https://github.com/ahmad-v/speech-studio/actions/runs/46288532700",
+  "result_artifact": "https://github.com/ahmad-v/speech-studio/actions/runs/46288532700/artifacts/15321520916",
+  "artifact_retention_days": 30,
+  "model": {
+    "id": "whisper-tiny-multilingual",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+    "license": "MIT"
+  },
+  "dataset": {
+    "id": "google/fleurs",
+    "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "split": "dev",
+    "license": "CC-BY-4.0",
+    "citation": "Conneau et al., FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech, arXiv:2205.12446 (2022)",
+    "selection": "First three valid records in each pinned dev.tsv, selected deterministically before inference; the corpus metadata does not identify individual speakers.",
+    "normalization": "Validate RIFF/WAVE and normalize to 16 kHz mono signed PCM16; retain PCM16 payloads; clamp IEEE float32 samples to [-1, 1], round sample*32768 to nearest integer and saturate to signed 16-bit.",
+    "normalization_rule_sha256": "352b2a5f03f02fe752254fab737f76519963650f4630d2fb63957177aeec927f",
+    "pinned_assets": {
+      "de_de_dev_tsv_sha256": "055b6ddecc9ad493d9ead86babe3ebe225148dd3c174fa6f95cb83a4f9586e18",
+      "de_de_audio_archive_sha256": "72cac13bbddbddf674d8102a9e7b90a3b1db5d777ed92e88eccc5ae69cb8fc9d",
+      "fr_fr_dev_tsv_sha256": "3e0b792358c1cb4a426fe1c18fc1571d5406b390d738a2ed1bfd3c8b9d28de44",
+      "fr_fr_audio_archive_sha256": "f2f065dec3b02212e27151c51162d2213df55d0a8efc6b88e36992673ddf66e6",
+      "it_it_dev_tsv_sha256": "88c805acbbfee426f80164abdd5b696076d09188f6fe7a7c9a69a21c9e8349df",
+      "it_it_audio_archive_sha256": "9ebd7a079958e9980b3f2d91766a968fbc4d60c615a775b064acfe5bd2bc4472",
+      "es_419_dev_tsv_sha256": "352b2a5f03f02fe752254fab737f76519963650f4630d2fb63957177aeec927f",
+      "es_419_audio_archive_sha256": "94f0f3d9fd89c0496385bf0991f2565410cc489a73dd18cafa0ee0177dc5c815"
+    }
+  },
+  "runner": "GitHub-hosted ubuntu-24.04 x86_64; optimized CPU inference; two inference threads; network calls monitored by strace",
+  "normalization_for_scoring": "NFC Unicode case-folding; words are runs of Unicode alphanumeric characters; CER compares those characters after removing spaces and punctuation.",
+  "languages": {
+    "de_de": {
+      "language": "German",
+      "samples": 3,
+      "word_errors": 8,
+      "reference_words": 71,
+      "wer": 0.11267605633802817,
+      "character_errors": 19,
+      "reference_characters_without_spaces": 431,
+      "cer": 0.04408352668213457,
+      "audio_seconds": 30.78,
+      "inference_wall_seconds": 5.5915951759999984,
+      "real_time_factor": 0.18166326107862243,
+      "maximum_sampled_process_rss_kib": 296564
+    },
+    "es_419": {
+      "language": "Latin American Spanish",
+      "samples": 3,
+      "word_errors": 8,
+      "reference_words": 93,
+      "wer": 0.08602150537634409,
+      "character_errors": 12,
+      "reference_characters_without_spaces": 528,
+      "cer": 0.022727272727272728,
+      "audio_seconds": 48.18,
+      "inference_wall_seconds": 5.798056453000001,
+      "real_time_factor": 0.12034156191365714,
+      "maximum_sampled_process_rss_kib": 297052
+    },
+    "fr_fr": {
+      "language": "French",
+      "samples": 3,
+      "word_errors": 23,
+      "reference_words": 56,
+      "wer": 0.4107142857142857,
+      "character_errors": 37,
+      "reference_characters_without_spaces": 253,
+      "cer": 0.14624505928853754,
+      "audio_seconds": 22.2,
+      "inference_wall_seconds": 5.489479705999997,
+      "real_time_factor": 0.24727386063063053,
+      "maximum_sampled_process_rss_kib": 296548
+    },
+    "it_it": {
+      "language": "Italian",
+      "samples": 3,
+      "word_errors": 30,
+      "reference_words": 85,
+      "wer": 0.35294117647058826,
+      "character_errors": 60,
+      "reference_characters_without_spaces": 434,
+      "cer": 0.1382488479262673,
+      "audio_seconds": 42.42,
+      "inference_wall_seconds": 5.749789627999988,
+      "real_time_factor": 0.13554430994813738,
+      "maximum_sampled_process_rss_kib": 296948
+    }
+  },
+  "offline_inference": "passed; strace found no IPv4/IPv6 network operations during inference",
+  "not_measured": [
+    "language-identification accuracy",
+    "timestamp accuracy against independent alignments",
+    "noise or silence robustness",
+    "speaker diversity or speaker-level variation",
+    "physical audio devices"
+  ],
+  "limitations": [
+    "Three deterministic records per locale are a small pilot, not a representative accuracy benchmark; report languages separately and do not infer broad model quality.",
+    "FLEURS dev is read speech; no noise or varied recording-condition claim is supported.",
+    "Peak RSS samples the child process every 50 ms and can miss brief peaks.",
+    "Per-sample references, hypotheses, normalized-audio hashes and source-member hashes are preserved in the linked workflow artifact; the artifact expires after 30 days.",
+    "The result does not measure language detection or timestamp accuracy."
+  ]
+}
