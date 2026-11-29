@@ -1,0 +1,72 @@
+"""Tests for the extracted offline TTS bundle smoke-check harness."""
+import contextlib
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).parent))
+import portable  # noqa: E402
+
+
+class TtsPortableTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.calls = []
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_command(self, command, **kwargs):
+        self.calls.append(command)
+        if "verify-tts-pack" in command:
+            return subprocess.CompletedProcess(command, 0, stdout="Verified pinned TTS pack", stderr="")
+        output = Path(command[4])
+        if output.exists():
+            return subprocess.CompletedProcess(command, 1, stdout="", stderr="already exists")
+        with wave.open(str(output), "wb") as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(24_000)
+            audio.writeframes(b"\x00\x00" * 24)
+        return subprocess.CompletedProcess(command, 0, stdout="generated", stderr="")
+
+    def test_all_voices_generate_bounded_wav_and_preserve_existing_output(self):
+        with mock.patch.object(portable.subprocess, "run", side_effect=self.run_command), \
+             contextlib.redirect_stdout(io.StringIO()) as captured:
+            portable.verify_tts_portable_pack("speech-studio", self.root)
+
+        self.assertEqual(len(self.calls), 10)  # verify, eight voices, collision check
+        synthesis_calls = [call for call in self.calls if "synthesize-speech" in call]
+        self.assertEqual(len(synthesis_calls), 9)
+        self.assertEqual({__import__("json").loads(call[5])["voice"] for call in synthesis_calls},
+                         {"Jasper", "Bella", "Bruno", "Luna", "Hugo", "Rosie", "Leo", "Kiki"})
+        report = __import__("json").loads(captured.getvalue())
+        self.assertEqual(len(report["voices"]), 8)
+        self.assertEqual(report["existing_output_preservation"], "passed")
+        self.assertTrue(all(item["audio_duration_seconds"] == 0.001 for item in report["voices"]))
+
+    def test_rejects_invalid_wav_properties(self):
+        def invalid_wav(command, **kwargs):
+            if "verify-tts-pack" in command:
+                return subprocess.CompletedProcess(command, 0, stdout="Verified", stderr="")
+            output = Path(command[4])
+            with wave.open(str(output), "wb") as audio:
+                audio.setnchannels(2)
+                audio.setsampwidth(2)
+                audio.setframerate(24_000)
+                audio.writeframes(b"\x00\x00" * 48)
+            return subprocess.CompletedProcess(command, 0, stdout="generated", stderr="")
+
+        with mock.patch.object(portable.subprocess, "run", side_effect=invalid_wav):
+            with self.assertRaisesRegex(SystemExit, "unexpected WAV format"):
+                portable.verify_tts_portable_pack("speech-studio", self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()
