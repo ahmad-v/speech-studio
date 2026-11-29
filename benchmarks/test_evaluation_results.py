@@ -19,6 +19,9 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
         first = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
         self.assertEqual(result["workflow"]["run_id"], 46262921545)
         self.assertEqual(result["fixture"]["audio_sha256"], first["fixture"]["audio_sha256"])
+        fixture = json.loads((root / "fixtures/jfk-inaugural-first-141s.json").read_text())
+        import hashlib
+        self.assertEqual(result["fixture"]["reference_sha256"], hashlib.sha256(fixture["reference_text"].encode("utf-8")).hexdigest())
         self.assertEqual(result["model"]["sha256"], first["model"]["sha256"])
         self.assertEqual(result["scores"]["wer"], first["scores"]["wer"])
         self.assertEqual(result["scores"]["cer"], first["scores"]["cer"])

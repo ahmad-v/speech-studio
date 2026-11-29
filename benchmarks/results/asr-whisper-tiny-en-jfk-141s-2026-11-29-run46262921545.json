@@ -25,7 +25,7 @@
     "duration_seconds": 141.0,
     "sample_rate_hz": 16000,
     "channels": 1,
-    "reference_sha256": "9c0f40df4cdd346cbb59e72231b5590a662fddda18c0b6c7ce5f8688902bcf5b",
+    "reference_sha256": "b80527d9633b5ea0a2cd31ec6bed216ec2cb935c83682573a19cdfb6634460e7",
     "rights": "Public-domain official U.S. government recording; Wikimedia Commons Public Domain Mark 1.0.",
     "normalization": "WER lowercases and strips punctuation before whitespace tokenization; CER lowercases, strips punctuation and ignores whitespace."
   },
