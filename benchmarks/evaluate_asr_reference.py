@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import resource
 import subprocess
 import sys
@@ -47,6 +48,21 @@ def edit_distance(left: list[str], right: list[str]) -> int:
             )
         previous = current
     return previous[-1]
+
+
+def transcript_text(srt: str) -> str:
+    """Remove SRT cue indexes and timecodes before calculating text scores."""
+    text = []
+    timestamp = re.compile(
+        r"^\s*\d{2,}:\d{2}:\d{2}[,.]\d{3}\s+-->\s+\d{2,}:\d{2}:\d{2}[,.]\d{3}\s*$"
+    )
+    for block in re.split(r"\r?\n\s*\r?\n", srt.strip()):
+        lines = block.splitlines()
+        if len(lines) >= 3 and lines[0].strip().isdigit() and timestamp.match(lines[1]):
+            text.extend(line.strip() for line in lines[2:] if line.strip())
+        elif block.strip():
+            raise ValueError("ASR draft contains a malformed SRT cue")
+    return " ".join(text)
 
 
 def scores(reference: str, hypothesis: str) -> dict[str, float | int]:
@@ -94,9 +110,10 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
         )
     try:
         result = json.loads(process.stdout)
-        hypothesis = result["draft"]
-        if not isinstance(hypothesis, str):
+        draft = result["draft"]
+        if not isinstance(draft, str):
             raise TypeError("transcription draft is not text")
+        hypothesis = transcript_text(draft)
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise RuntimeError(f"ASR returned unexpected CLI JSON: {error}") from error
     peak_rss_kib = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss

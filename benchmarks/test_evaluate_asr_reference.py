@@ -1,6 +1,6 @@
 import unittest
 
-from evaluate_asr_reference import normalize_words, scores
+from evaluate_asr_reference import normalize_words, scores, transcript_text
 
 
 class AsrReferenceMetricTests(unittest.TestCase):
@@ -26,6 +26,22 @@ class AsrReferenceMetricTests(unittest.TestCase):
         result = scores("naïve café", "naïve, cafe")
         self.assertEqual(result["character_errors"], 1)
         self.assertEqual(result["reference_characters_without_spaces"], 9)
+
+    def test_srt_metrics_exclude_cue_numbers_and_timecodes(self):
+        srt = (
+            "1\n00:00:00,000 --> 00:00:02,000\n"
+            "Ask not what you can do.\n\n"
+            "2\n00:00:02,100 --> 00:00:04,000\n"
+            "Your country.\n\n"
+        )
+        self.assertEqual(
+            transcript_text(srt),
+            "Ask not what you can do. Your country.",
+        )
+        self.assertEqual(
+            scores("Ask not what you can do Your country", transcript_text(srt))["wer"],
+            0.0,
+        )
 
 
 if __name__ == "__main__":
