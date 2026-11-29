@@ -1,0 +1,88 @@
+name: Offline ASR reference evaluation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asr-reference-evaluation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  english-reference:
+    name: Pinned English reference (Linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install native ASR build and trace tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libclang-dev strace
+
+      - name: Cache locked ASR compilation
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: speech-asr-reference-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock') }}-release
+          restore-keys: |
+            speech-asr-reference-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build pinned English model pack
+        run: |
+          python3 packaging/create_whisper_model_packs.py "$RUNNER_TEMP/asr-model-packs" --model-id whisper-tiny-en
+
+      - name: Build CPU-only ASR CLI
+        env:
+          CARGO_BUILD_JOBS: 2
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: cargo build --locked --release --no-default-features --features asr -j 2
+
+      - name: Install model beside the built application
+        run: |
+          python3 packaging/install_whisper_model_pack.py \
+            "$RUNNER_TEMP/asr-model-packs/whisper-tiny-en.zip" \
+            target/release --model-id whisper-tiny-en
+
+      - name: Fetch and verify pinned reference audio
+        run: |
+          mkdir -p dist/asr-reference
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/ggml-org/whisper.cpp/79b11911d9d38c4be2fc7dc8b4efeff3324c090f/samples/jfk.wav \
+            --output "$RUNNER_TEMP/jfk.wav"
+          printf '%s  %s\n' \
+            59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e \
+            "$RUNNER_TEMP/jfk.wav" | sha256sum --check
+          cp packaging/whisper-model/manifest.json dist/asr-reference/model-manifest.json
+
+      - name: Measure WER, CER, wall time, memory and offline network calls
+        run: |
+          strace -f -e trace=network -o dist/asr-reference/network.trace \
+            python3 benchmarks/evaluate_asr_reference.py \
+              target/release/speech-studio \
+              "$RUNNER_TEMP/jfk.wav" \
+              dist/asr-reference/metrics.json
+          if grep -E 'AF_INET|AF_INET6|sin_port|sin6_port' dist/asr-reference/network.trace; then
+            echo 'Inference attempted an IP network operation' >&2
+            exit 1
+          fi
+          cat dist/asr-reference/metrics.json
+
+      - name: Upload metrics and verification artifacts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: speech-studio-asr-reference-linux-x64
+          path: dist/asr-reference/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0

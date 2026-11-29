@@ -90,6 +90,7 @@ jobs:
           rustup show active-toolchain
           cargo fmt --all -- --check
           python3 -m unittest discover -s packaging -p 'test_*.py' -v
+          python3 -m unittest discover -s benchmarks -p 'test_*.py' -v
           cargo check --locked --all-targets
           cargo test --locked
           cargo clippy --locked --all-targets -- -D warnings
