@@ -43,6 +43,24 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
         self.assertAlmostEqual(result["runtime"]["wall_seconds"], 9.440493386)
         self.assertIn("not a representative accuracy benchmark", result["limitations"][0])
 
+    def test_portable_kernel_run_records_actual_inference_measurements(self):
+        root = Path(__file__).parent
+        result = json.loads(
+            (root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29-run46274040056.json").read_text()
+        )
+        self.assertEqual(result["workflow"]["run_id"], 46274040056)
+        self.assertEqual(result["workflow"]["source_commit"], "3bc6ae288f95d6c5732c79256c5c6659dbe6c5c1")
+        self.assertIn("portable ggml toolchain", result["workflow"]["build_profile"])
+        self.assertEqual(result["model"]["sha256"], "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f")
+        self.assertEqual(result["fixture"]["audio_sha256"], "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c")
+        self.assertEqual(result["scores"]["word_errors"], 8)
+        self.assertEqual(result["scores"]["character_errors"], 18)
+        self.assertAlmostEqual(result["runtime"]["wall_seconds"], 9.547938809)
+        self.assertAlmostEqual(result["runtime"]["real_time_factor"], 9.547938809 / 141.0)
+        self.assertEqual(result["runtime"]["peak_child_rss_kib"], 400076)
+        self.assertIn("no IPv4/IPv6 network calls", result["offline_evidence"])
+        self.assertIn("not a representative accuracy benchmark", result["limitations"][0])
+
     def test_result_does_not_overstate_single_fixture_accuracy(self):
         root = Path(__file__).parent
         result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
