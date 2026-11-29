@@ -4,6 +4,21 @@ from pathlib import Path
 
 
 class RecordedAsrEvaluationTests(unittest.TestCase):
+    def test_reference_workflow_uses_portable_whisper_kernels(self):
+        workflow = (Path(__file__).parents[1] / ".github/workflows/asr-reference-evaluation.yml").read_text()
+        toolchain = (Path(__file__).parents[1] / ".github/cmake/ggml-portable.cmake").read_text()
+        configure = workflow.index("Configure portable Whisper CPU kernels")
+        invalidate = workflow.index("Invalidate cached Whisper native build")
+        build = workflow.index("Build CPU-only ASR CLI")
+        inference = workflow.index("Measure WER, CER, wall time, memory and offline network calls")
+        self.assertLess(configure, build)
+        self.assertLess(invalidate, build)
+        self.assertLess(build, inference)
+        self.assertIn(".github/cmake/ggml-portable.cmake')", workflow)
+        self.assertIn("-DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake", workflow)
+        self.assertIn("CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake", workflow)
+        self.assertIn("set(GGML_NATIVE OFF CACHE BOOL", toolchain)
+
     def test_result_matches_the_pinned_fixture_and_model(self):
         root = Path(__file__).parent
         result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
@@ -26,6 +41,24 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
         self.assertEqual(result["scores"]["wer"], first["scores"]["wer"])
         self.assertEqual(result["scores"]["cer"], first["scores"]["cer"])
         self.assertAlmostEqual(result["runtime"]["wall_seconds"], 9.440493386)
+        self.assertIn("not a representative accuracy benchmark", result["limitations"][0])
+
+    def test_portable_kernel_run_records_actual_inference_measurements(self):
+        root = Path(__file__).parent
+        result = json.loads(
+            (root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29-run46274040056.json").read_text()
+        )
+        self.assertEqual(result["workflow"]["run_id"], 46274040056)
+        self.assertEqual(result["workflow"]["source_commit"], "3bc6ae288f95d6c5732c79256c5c6659dbe6c5c1")
+        self.assertIn("portable ggml toolchain", result["workflow"]["build_profile"])
+        self.assertEqual(result["model"]["sha256"], "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f")
+        self.assertEqual(result["fixture"]["audio_sha256"], "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c")
+        self.assertEqual(result["scores"]["word_errors"], 8)
+        self.assertEqual(result["scores"]["character_errors"], 18)
+        self.assertAlmostEqual(result["runtime"]["wall_seconds"], 9.547938809)
+        self.assertAlmostEqual(result["runtime"]["real_time_factor"], 9.547938809 / 141.0)
+        self.assertEqual(result["runtime"]["peak_child_rss_kib"], 400076)
+        self.assertIn("no IPv4/IPv6 network calls", result["offline_evidence"])
         self.assertIn("not a representative accuracy benchmark", result["limitations"][0])
 
     def test_result_does_not_overstate_single_fixture_accuracy(self):

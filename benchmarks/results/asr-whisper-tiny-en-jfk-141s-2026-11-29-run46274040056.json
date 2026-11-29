@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "evaluation": "repeat_run_same_reference",
+  "workflow": {
+    "run_id": 46274040056,
+    "url": "https://github.com/ahmad-v/speech-studio/actions/runs/46274040056",
+    "job_id": 141380095977,
+    "source_commit": "3bc6ae288f95d6c5732c79256c5c6659dbe6c5c1",
+    "artifact_sha256": "db4f57901c40951bccf02cb73b6a0076812d90530cb94e73733e2f0c064d367d",
+    "runner": "GitHub-hosted ubuntu-24.04 x86_64",
+    "build_profile": "release CPU; portable ggml toolchain; cached Whisper native objects invalidated",
+    "inference_threads": 2
+  },
+  "engine": "whisper-rs",
+  "model": {
+    "id": "whisper-tiny-en",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+    "license": "MIT"
+  },
+  "fixture": {
+    "id": "jfk-inaugural-first-141s",
+    "audio_sha256": "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c",
+    "bytes": 4512078,
+    "duration_seconds": 141.0,
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "reference_sha256": "b80527d9633b5ea0a2cd31ec6bed216ec2cb935c83682573a19cdfb6634460e7",
+    "rights": "Public-domain official U.S. government recording; Wikimedia Commons Public Domain Mark 1.0.",
+    "normalization": "WER lowercases and strips punctuation before whitespace tokenization; CER lowercases, strips punctuation and ignores whitespace."
+  },
+  "scores": {
+    "word_errors": 8,
+    "reference_words": 230,
+    "wer": 0.034782608695652174,
+    "character_errors": 18,
+    "reference_characters_without_spaces": 1039,
+    "cer": 0.017324350336862367
+  },
+  "runtime": {
+    "wall_seconds": 9.547938809000001,
+    "real_time_factor": 0.0677158780780142,
+    "peak_child_rss_kib": 400076
+  },
+  "offline_evidence": "The workflow ran inference under strace and observed no IPv4/IPv6 network calls. The artifact contains the detailed trace.",
+  "not_measured": [
+    "multilingual accuracy",
+    "timestamp accuracy against independently aligned boundaries",
+    "noise robustness",
+    "silence classification",
+    "physical audio-device behavior"
+  ],
+  "limitations": [
+    "This repeats one English recording from one speaker and is not a representative accuracy benchmark.",
+    "The reference transcript is associated with the same archival recording; it is not an independent transcription.",
+    "There are no independently annotated word boundaries for timestamp scoring.",
+    "Hosted-runner runtime varies and does not represent other CPU architectures or user hardware."
+  ]
+}
