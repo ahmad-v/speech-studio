@@ -7,10 +7,12 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import struct
 import tarfile
 import tempfile
 import urllib.parse
@@ -21,6 +23,81 @@ import wave
 MANIFEST = Path(__file__).with_name("fixtures") / "fleurs-multilingual-v1.json"
 DATASET_HOST = "huggingface.co"
 USER_AGENT = "Speech-Studio-FLEURS-Benchmark/1"
+
+
+def normalize_fleurs_wav(payload: bytes, expected_frames: int, limits: dict) -> bytes:
+    """Validate RIFF and normalize PCM16 or IEEE float32 to canonical PCM16 WAV."""
+    if len(payload) < 12 or payload[:4] != b"RIFF" or payload[8:12] != b"WAVE":
+        raise ValueError("FLEURS audio member is not a little-endian RIFF/WAVE file")
+    riff_size = struct.unpack_from("<I", payload, 4)[0]
+    if riff_size != len(payload) - 8:
+        raise ValueError("FLEURS RIFF length does not match the archive member")
+    format_chunk = None
+    audio_chunk = None
+    offset = 12
+    while offset < len(payload):
+        if offset + 8 > len(payload):
+            raise ValueError("FLEURS WAV has a truncated RIFF chunk header")
+        name = payload[offset:offset + 4]
+        size = struct.unpack_from("<I", payload, offset + 4)[0]
+        start = offset + 8
+        end = start + size
+        if end > len(payload):
+            raise ValueError("FLEURS WAV chunk extends beyond its RIFF container")
+        if name == b"fmt ":
+            if format_chunk is not None or size < 16:
+                raise ValueError("FLEURS WAV has a duplicate or malformed format chunk")
+            format_chunk = payload[start:end]
+        elif name == b"data":
+            if audio_chunk is not None:
+                raise ValueError("FLEURS WAV has multiple data chunks")
+            audio_chunk = payload[start:end]
+        offset = end + (size & 1)
+        if offset > len(payload):
+            raise ValueError("FLEURS WAV is missing RIFF padding for an odd-sized chunk")
+    if format_chunk is None or audio_chunk is None:
+        raise ValueError("FLEURS WAV is missing its format or audio data chunk")
+
+    audio_format, channels, sample_rate, byte_rate, block_align, bits_per_sample = struct.unpack_from(
+        "<HHIIHH", format_chunk, 0
+    )
+    if channels != limits["audio_channels"] or sample_rate != limits["audio_sample_rate_hz"]:
+        raise ValueError("FLEURS WAV channel count or sample rate is unsupported")
+    if limits["audio_sample_width_bytes"] != 2:
+        raise ValueError("Benchmark output format must be signed PCM16")
+    if audio_format == 1 and bits_per_sample == 16:
+        sample_width = 2
+    elif audio_format == 3 and bits_per_sample == 32:
+        sample_width = 4
+    else:
+        raise ValueError("FLEURS WAV must use PCM16 or IEEE float32 samples")
+    expected_align = channels * sample_width
+    if block_align != expected_align or byte_rate != sample_rate * expected_align:
+        raise ValueError("FLEURS WAV rate or block alignment is inconsistent")
+    if len(audio_chunk) % block_align:
+        raise ValueError("FLEURS WAV audio data is not frame-aligned")
+    frames = len(audio_chunk) // block_align
+    if frames != expected_frames:
+        raise ValueError(f"FLEURS WAV frame count mismatch: {frames} != {expected_frames}")
+
+    if audio_format == 1:
+        pcm16 = audio_chunk
+    else:
+        pcm16 = bytearray(frames * 2)
+        for index in range(frames):
+            sample = struct.unpack_from("<f", audio_chunk, index * 4)[0]
+            if not math.isfinite(sample):
+                raise ValueError("FLEURS float WAV contains a non-finite sample")
+            quantized = max(-32768, min(32767, round(max(-1.0, min(1.0, sample)) * 32768)))
+            struct.pack_into("<h", pcm16, index * 2, quantized)
+
+    output = io.BytesIO()
+    with wave.open(output, "wb") as normalized:
+        normalized.setnchannels(channels)
+        normalized.setsampwidth(limits["audio_sample_width_bytes"])
+        normalized.setframerate(sample_rate)
+        normalized.writeframes(pcm16)
+    return output.getvalue()
 
 
 def read_manifest(path: Path = MANIFEST) -> dict:
@@ -140,27 +217,33 @@ def extract_selected(archive: Path, selected: list[dict], out_dir: Path, locale:
             if source is None:
                 raise ValueError(f"cannot read selected FLEURS audio member: {member.name}")
             destination = out_dir / f"{locale}-{basename}"
-            digest = hashlib.sha256()
+            source_digest = hashlib.sha256()
             copied = 0
-            with source, destination.open("xb") as target:
+            source_payload = bytearray()
+            with source:
                 while chunk := source.read(64 * 1024):
                     copied += len(chunk)
                     if copied > member.size or copied > limits["maximum_sample_bytes"]:
                         raise ValueError("selected FLEURS audio exceeded its declared size")
-                    digest.update(chunk)
-                    target.write(chunk)
+                    source_digest.update(chunk)
+                    source_payload.extend(chunk)
             if copied != member.size:
                 raise ValueError("selected FLEURS audio member size changed while extracting")
-            with wave.open(str(destination), "rb") as audio:
-                metadata = (audio.getframerate(), audio.getnchannels(), audio.getsampwidth(), audio.getnframes())
-            expected = (limits["audio_sample_rate_hz"], limits["audio_channels"],
-                        limits["audio_sample_width_bytes"], wanted[basename]["sample_frames"])
-            if metadata != expected:
-                destination.unlink(missing_ok=True)
-                raise ValueError(f"FLEURS WAV format mismatch for {basename}: {metadata} != {expected}")
+            normalized = normalize_fleurs_wav(
+                bytes(source_payload), wanted[basename]["sample_frames"], limits
+            )
+            if len(normalized) > limits["maximum_sample_bytes"]:
+                raise ValueError("normalized FLEURS WAV exceeds the sample size limit")
+            with destination.open("xb") as target:
+                target.write(normalized)
+            digest = hashlib.sha256(normalized).hexdigest()
             record = {**wanted[basename], "locale": locale, "file": destination.name,
-                      "source_archive_member": member.name, "audio_bytes": copied,
-                      "audio_sha256": digest.hexdigest(), "duration_seconds": metadata[3] / metadata[0]}
+                      "source_archive_member": member.name,
+                      "source_audio_bytes": copied,
+                      "source_audio_sha256": source_digest.hexdigest(),
+                      "audio_bytes": len(normalized), "audio_sha256": digest,
+                      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+                      "duration_seconds": wanted[basename]["sample_frames"] / limits["audio_sample_rate_hz"]}
             found.add(basename)
             output_records.append(record)
             if len(found) == len(wanted):

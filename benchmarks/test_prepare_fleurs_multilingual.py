@@ -1,6 +1,8 @@
 """Safety and selection tests for hash-pinned FLEURS fixture preparation."""
 import csv
+import hashlib
 import io
+import struct
 import tempfile
 import unittest
 import wave
@@ -26,6 +28,14 @@ def wav_bytes(frames=160):
         sample.setnchannels(1); sample.setsampwidth(2); sample.setframerate(16000)
         sample.writeframes(b"\0\0" * frames)
     return buffer.getvalue()
+
+
+def float_wav_bytes(samples):
+    audio = struct.pack(f"<{len(samples)}f", *samples)
+    fmt = struct.pack("<HHIIHH", 3, 1, 16000, 64000, 4, 32)
+    body = b"WAVEfmt " + struct.pack("<I", len(fmt)) + fmt
+    body += b"data" + struct.pack("<I", len(audio)) + audio
+    return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
 class FleursPreparationTests(unittest.TestCase):
@@ -78,6 +88,28 @@ class FleursPreparationTests(unittest.TestCase):
             self.assertEqual(len(records), 2)
             self.assertEqual({record["file"] for record in records}, {"de_de-a.wav", "de_de-b.wav"})
             self.assertTrue(all(len(record["audio_sha256"]) == 64 for record in records))
+            self.assertTrue(all(len(record["source_audio_sha256"]) == 64 for record in records))
+
+    def test_normalizes_float32_fleurs_audio_to_pcm16_with_provenance(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive = root / "audio.tar.gz"
+            source = float_wav_bytes([-1.5, -0.5, 0.0, 0.5, 1.5])
+            with tarfile.open(archive, "w:gz") as bundle:
+                info = tarfile.TarInfo("audio/float.wav")
+                info.size = len(source)
+                bundle.addfile(info, io.BytesIO(source))
+            selected = [{"dataset_record_id": "1", "source_audio": "float.wav",
+                         "reference": "test", "sample_frames": 5, "dataset_gender_label": "FEMALE"}]
+            limits = {**LIMITS, "samples_per_language": 1}
+            records = extract_selected(archive, selected, root / "prepared", "de_de", limits)
+            output = root / "prepared" / records[0]["file"]
+            self.assertEqual(records[0]["source_audio_bytes"], len(source))
+            self.assertEqual(records[0]["source_audio_sha256"], hashlib.sha256(source).hexdigest())
+            with wave.open(str(output), "rb") as audio:
+                self.assertEqual((audio.getframerate(), audio.getnchannels(), audio.getsampwidth(), audio.getnframes()),
+                                 (16000, 1, 2, 5))
+                self.assertEqual(struct.unpack("<5h", audio.readframes(5)), (-32768, -16384, 0, 16384, 32767))
 
     def test_rejects_audio_frame_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -88,7 +120,7 @@ class FleursPreparationTests(unittest.TestCase):
             selected = [{"dataset_record_id": "s", "source_audio": "a.wav", "reference": "x",
                          "sample_frames": 160, "dataset_gender_label": "FEMALE"}]
             limits = {**LIMITS, "samples_per_language": 1}
-            with self.assertRaisesRegex(ValueError, "format mismatch"):
+            with self.assertRaisesRegex(ValueError, "frame count mismatch"):
                 extract_selected(archive, selected, root / "out", "de_de", limits)
 
 
