@@ -13,6 +13,21 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
         self.assertEqual(result["model"]["sha256"], "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f")
         self.assertEqual(result["workflow"]["run_id"], 46259404165)
 
+    def test_repeat_run_records_same_fixture_scores_and_distinct_runtime(self):
+        root = Path(__file__).parent
+        result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29-run46262921545.json").read_text())
+        first = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
+        self.assertEqual(result["workflow"]["run_id"], 46262921545)
+        self.assertEqual(result["fixture"]["audio_sha256"], first["fixture"]["audio_sha256"])
+        fixture = json.loads((root / "fixtures/jfk-inaugural-first-141s.json").read_text())
+        import hashlib
+        self.assertEqual(result["fixture"]["reference_sha256"], hashlib.sha256(fixture["reference_text"].encode("utf-8")).hexdigest())
+        self.assertEqual(result["model"]["sha256"], first["model"]["sha256"])
+        self.assertEqual(result["scores"]["wer"], first["scores"]["wer"])
+        self.assertEqual(result["scores"]["cer"], first["scores"]["cer"])
+        self.assertAlmostEqual(result["runtime"]["wall_seconds"], 9.440493386)
+        self.assertIn("not a representative accuracy benchmark", result["limitations"][0])
+
     def test_result_does_not_overstate_single_fixture_accuracy(self):
         root = Path(__file__).parent
         result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
