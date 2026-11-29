@@ -106,7 +106,7 @@ jobs:
           print(f"Model: `{record['model']['id']}` SHA-256 `{record['model']['sha256']}`\n")
           print(f"FLEURS revision: `{record['dataset']['revision']}`; license `{record['dataset']['license']}`\n")
           print('| Locale | Language | Records | WER | CER | RTF | Max sampled RSS KiB |')
-          print('|---|---|---:|---:|---:|---:|---:|---:|')
+          print('|---|---|---:|---:|---:|---:|---:|')
           for locale, metrics in sorted(record['languages'].items()):
               print(f"| {locale} | {metrics['language']} | {metrics['sample_count']} | {metrics['wer']:.4%} | {metrics['cer']:.4%} | {metrics['real_time_factor']:.4f} | {metrics['maximum_sampled_process_rss_kib']} |")
           print('\nLanguage-identification and timestamp accuracy remain unmeasured; see the JSON limitations.')
