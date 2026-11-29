@@ -105,7 +105,8 @@ def evaluate(binary: Path, prepared_manifest: Path, output: Path) -> dict:
         duration = float(sample["duration_seconds"])
         record = {
             "locale": sample["locale"], "language": sample["language"],
-            "speaker_group": sample["speaker_id"], "speaker_gender": sample.get("speaker_gender"),
+            "dataset_record_id": sample["dataset_record_id"],
+            "dataset_gender_label": sample.get("dataset_gender_label"),
             "audio_sha256": digest, "audio_bytes": audio.stat().st_size,
             "duration_seconds": duration, "reference": sample["reference"],
             "hypothesis": hypothesis, "scores": metrics,
@@ -118,8 +119,6 @@ def evaluate(binary: Path, prepared_manifest: Path, output: Path) -> dict:
 
     if len(by_language) != 4 or any(len(records) < 2 for records in by_language.values()):
         raise ValueError("benchmark requires all four pinned locales and at least two samples per locale")
-    if any(len({item["speaker_group"] for item in records}) < 2 for records in by_language.values()):
-        raise ValueError("each locale must contain at least two distinct speaker groups")
     per_language = {}
     for locale, records in sorted(by_language.items()):
         total_words = sum(item["scores"]["reference_words"] for item in records)
@@ -130,7 +129,6 @@ def evaluate(binary: Path, prepared_manifest: Path, output: Path) -> dict:
         elapsed = sum(item["runtime"]["wall_seconds"] for item in records)
         per_language[locale] = {
             "language": records[0]["language"], "sample_count": len(records),
-            "distinct_speaker_groups": len({item["speaker_group"] for item in records}),
             "word_errors": total_word_errors, "reference_words": total_words,
             "wer": total_word_errors / max(1, total_words),
             "character_errors": total_char_errors, "reference_characters_without_spaces": total_chars,
@@ -160,11 +158,11 @@ def evaluate(binary: Path, prepared_manifest: Path, output: Path) -> dict:
             "language-identification accuracy (the CLI does not expose a detected-language field)",
             "word-level timestamp accuracy (FLEURS references have no independent word alignments)",
             "noise or silence robustness (FLEURS is read speech in a comparatively controlled condition)",
-            "population-level language accuracy (three pinned speaker groups per locale are an exploratory sample)",
+            "speaker diversity (FLEURS reference metadata does not identify individual speakers)",
             "physical playback or recording devices",
         ],
         "limitations": [
-            "The first three distinct speaker-ID groups in the pinned development split are used per language; selection is deterministic, not a random corpus sample.",
+            "The first three valid records in the pinned development TSV are used per language; selection is deterministic, not a random corpus sample. FLEURS metadata does not identify speaker identities, so speaker diversity is unknown.",
             "Results are per-language and must not be collapsed into a cross-language accuracy claim.",
             "Sampled RSS polls /proc every 50 ms and can miss brief memory peaks.",
             "Audio files are downloaded and hash-checked for evaluation, but are not uploaded as workflow artifacts.",

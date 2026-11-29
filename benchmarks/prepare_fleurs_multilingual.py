@@ -84,15 +84,14 @@ def download_verified(url: str, destination: Path, expected_bytes: int,
         raise
 
 
-def parse_speakers(tsv_bytes: bytes, sample_count: int) -> list[dict]:
+def parse_samples(tsv_bytes: bytes, sample_count: int) -> list[dict]:
     text = tsv_bytes.decode("utf-8", errors="strict")
     records = []
-    seen_speakers = set()
     seen_audio = set()
     for line_number, row in enumerate(csv.reader(io.StringIO(text), delimiter="\t"), start=1):
         if len(row) != 7:
             raise ValueError(f"FLEURS TSV row {line_number} must contain seven fields")
-        speaker, audio_name, reference, _normalized, _phonetic, samples, gender = row
+        dataset_id, audio_name, reference, _normalized, _phonetic, samples, gender = row
         audio_path = PurePosixPath(audio_name)
         if audio_path.name != audio_name or audio_name in {"", ".", ".."} or not audio_name.endswith(".wav"):
             raise ValueError(f"unsafe FLEURS audio path in row {line_number}")
@@ -102,19 +101,16 @@ def parse_speakers(tsv_bytes: bytes, sample_count: int) -> list[dict]:
             sample_frames = int(samples)
         except ValueError as error:
             raise ValueError(f"invalid FLEURS sample count in row {line_number}") from error
-        if not speaker or not reference or sample_frames <= 0:
+        if not dataset_id or not reference or sample_frames <= 0:
             raise ValueError(f"incomplete FLEURS reference in row {line_number}")
         seen_audio.add(audio_name)
-        if speaker in seen_speakers:
-            continue
-        seen_speakers.add(speaker)
-        records.append({"speaker_id": speaker, "source_audio": audio_name,
+        records.append({"dataset_record_id": dataset_id, "source_audio": audio_name,
                         "reference": reference, "sample_frames": sample_frames,
-                        "speaker_gender": gender})
+                        "dataset_gender_label": gender})
         if len(records) == sample_count:
             break
     if len(records) != sample_count:
-        raise ValueError(f"only {len(records)} distinct speaker groups found; expected {sample_count}")
+        raise ValueError(f"only {len(records)} valid records found; expected {sample_count}")
     return records
 
 
@@ -186,7 +182,7 @@ def _prepare_in_directory(out_dir: Path, manifest: dict) -> dict:
             archive = scratch / f"{locale}-dev.tar.gz"
             download_verified(pinned_url(manifest["dataset_revision"], locale, "dev.tsv"), tsv,
                              language["tsv_bytes"], language["tsv_sha256"], 2 * 1024 * 1024)
-            selected = parse_speakers(tsv.read_bytes(), limits["samples_per_language"])
+            selected = parse_samples(tsv.read_bytes(), limits["samples_per_language"])
             download_verified(pinned_url(manifest["dataset_revision"], locale, "dev.tar.gz"), archive,
                              language["audio_archive_bytes"], language["audio_archive_sha256"],
                              limits["maximum_archive_bytes"])

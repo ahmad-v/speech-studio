@@ -7,7 +7,7 @@ import wave
 from pathlib import Path
 import tarfile
 
-from prepare_fleurs_multilingual import extract_selected, parse_speakers, read_manifest, safe_member_name
+from prepare_fleurs_multilingual import extract_selected, parse_samples, read_manifest, safe_member_name
 
 
 LIMITS = {
@@ -39,7 +39,7 @@ class FleursPreparationTests(unittest.TestCase):
             self.assertEqual(len(language["audio_archive_sha256"]), 64)
             self.assertEqual(len(language["tsv_sha256"]), 64)
 
-    def test_selects_first_three_distinct_speaker_groups(self):
+    def test_selects_first_records_even_when_dataset_id_repeats(self):
         rows = [
             ["s1", "a.wav", "one", "one", "o n e", "160", "FEMALE"],
             ["s1", "b.wav", "two", "two", "t w o", "160", "FEMALE"],
@@ -47,16 +47,16 @@ class FleursPreparationTests(unittest.TestCase):
             ["s3", "d.wav", "four", "four", "f o u r", "160", "OTHER"],
         ]
         tsv = "".join("\t".join(row) + "\n" for row in rows).encode()
-        selected = parse_speakers(tsv, 3)
-        self.assertEqual([row["speaker_id"] for row in selected], ["s1", "s2", "s3"])
-        self.assertEqual([row["source_audio"] for row in selected], ["a.wav", "c.wav", "d.wav"])
+        selected = parse_samples(tsv, 3)
+        self.assertEqual([row["dataset_record_id"] for row in selected], ["s1", "s1", "s2"])
+        self.assertEqual([row["source_audio"] for row in selected], ["a.wav", "b.wav", "c.wav"])
 
     def test_rejects_invalid_tsv_shape_and_audio_path(self):
         with self.assertRaisesRegex(ValueError, "seven fields"):
-            parse_speakers(b"one\ttwo\n", 1)
+            parse_samples(b"one\ttwo\n", 1)
         row = ["s1", "../escape.wav", "reference", "ref", "r e f", "160", "FEMALE"]
         with self.assertRaisesRegex(ValueError, "unsafe"):
-            parse_speakers(("\t".join(row) + "\n").encode(), 1)
+            parse_samples(("\t".join(row) + "\n").encode(), 1)
         with self.assertRaisesRegex(ValueError, "unsafe"):
             safe_member_name("../escape.wav")
 
@@ -71,8 +71,8 @@ class FleursPreparationTests(unittest.TestCase):
                     info = tarfile.TarInfo(name); info.size = len(payload)
                     bundle.addfile(info, io.BytesIO(payload))
             selected = [
-                {"speaker_id": "s1", "source_audio": "a.wav", "reference": "first", "sample_frames": 160, "speaker_gender": "FEMALE"},
-                {"speaker_id": "s2", "source_audio": "b.wav", "reference": "second", "sample_frames": 160, "speaker_gender": "MALE"},
+                {"dataset_record_id": "s1", "source_audio": "a.wav", "reference": "first", "sample_frames": 160, "dataset_gender_label": "FEMALE"},
+                {"dataset_record_id": "s2", "source_audio": "b.wav", "reference": "second", "sample_frames": 160, "dataset_gender_label": "MALE"},
             ]
             records = extract_selected(archive, selected, root / "prepared", "de_de", LIMITS)
             self.assertEqual(len(records), 2)
@@ -85,8 +85,8 @@ class FleursPreparationTests(unittest.TestCase):
             with tarfile.open(archive, "w:gz") as bundle:
                 payload = wav_bytes(80); info = tarfile.TarInfo("a.wav"); info.size = len(payload)
                 bundle.addfile(info, io.BytesIO(payload))
-            selected = [{"speaker_id": "s", "source_audio": "a.wav", "reference": "x",
-                         "sample_frames": 160, "speaker_gender": "FEMALE"}]
+            selected = [{"dataset_record_id": "s", "source_audio": "a.wav", "reference": "x",
+                         "sample_frames": 160, "dataset_gender_label": "FEMALE"}]
             limits = {**LIMITS, "samples_per_language": 1}
             with self.assertRaisesRegex(ValueError, "format mismatch"):
                 extract_selected(archive, selected, root / "out", "de_de", limits)

@@ -44,8 +44,8 @@ jobs:
           record=json.load(open(sys.argv[1],encoding="utf-8"))
           assert len(record["samples"]) == 12
           assert {s["locale"] for s in record["samples"]} == {"de_de","fr_fr","it_it","es_419"}
-          assert all(s["duration_seconds"] > 0 and len(s["speaker_id"]) > 0 for s in record["samples"])
-          print("Verified 12 pinned samples from four locales and distinct speaker groups per locale")
+          assert all(s["duration_seconds"] > 0 and len(s["dataset_record_id"]) > 0 for s in record["samples"])
+          print("Verified 12 pinned FLEURS records from four locales; speaker diversity is not identified by this corpus metadata")
           PY
 
       - name: Cache locked ASR compilation
@@ -105,10 +105,10 @@ jobs:
           print('# Multilingual ASR reference evaluation\n')
           print(f"Model: `{record['model']['id']}` SHA-256 `{record['model']['sha256']}`\n")
           print(f"FLEURS revision: `{record['dataset']['revision']}`; license `{record['dataset']['license']}`\n")
-          print('| Locale | Language | Samples | Speakers | WER | CER | RTF | Max sampled RSS KiB |')
+          print('| Locale | Language | Records | WER | CER | RTF | Max sampled RSS KiB |')
           print('|---|---|---:|---:|---:|---:|---:|---:|')
           for locale, metrics in sorted(record['languages'].items()):
-              print(f"| {locale} | {metrics['language']} | {metrics['sample_count']} | {metrics['distinct_speaker_groups']} | {metrics['wer']:.4%} | {metrics['cer']:.4%} | {metrics['real_time_factor']:.4f} | {metrics['maximum_sampled_process_rss_kib']} |")
+              print(f"| {locale} | {metrics['language']} | {metrics['sample_count']} | {metrics['wer']:.4%} | {metrics['cer']:.4%} | {metrics['real_time_factor']:.4f} | {metrics['maximum_sampled_process_rss_kib']} |")
           print('\nLanguage-identification and timestamp accuracy remain unmeasured; see the JSON limitations.')
           PY
 
