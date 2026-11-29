@@ -53,16 +53,21 @@ jobs:
 
       - name: Verify portable ggml CPU backend was used
         run: |
-          mapfile -t caches < <(find target/release/build -type f -name CMakeCache.txt -path '*whisper-rs-sys*')
+          mapfile -t caches < <(find target -type f -name CMakeCache.txt)
           if ((${#caches[@]} == 0)); then
-            echo "Whisper CMakeCache.txt was not found; portable kernel selection cannot be verified." >&2
+            echo "CMakeCache.txt was not retained in the Cargo target tree; portable kernel selection cannot be verified." >&2
             exit 1
           fi
           for cache in "${caches[@]}"; do
-            grep -Eq '^GGML_NATIVE:BOOL=OFF$' "$cache"
-            grep -Fq "CMAKE_TOOLCHAIN_FILE:FILEPATH=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" "$cache"
-            echo "Verified portable ggml CPU backend in $cache"
+            if grep -q '^CMAKE_HOME_DIRECTORY:INTERNAL=.*/whisper\.cpp$' "$cache"; then
+              grep -Eq '^GGML_NATIVE:BOOL=OFF$' "$cache"
+              grep -Fq "CMAKE_TOOLCHAIN_FILE:FILEPATH=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" "$cache"
+              echo "Verified portable ggml CPU backend in $cache"
+              exit 0
+            fi
           done
+          echo "No Whisper CMakeCache.txt was found; portable kernel selection cannot be verified." >&2
+          exit 1
 
       - name: Install the verified model into an isolated benchmark directory
         run: |
