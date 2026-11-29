@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "evaluation": "single_reference_fixture",
+  "workflow": {
+    "run_id": 46259404165,
+    "url": "https://github.com/ahmad-v/speech-studio/actions/runs/46259404165",
+    "job_id": 141335380306,
+    "source_commit": "e5b7f075933530dec97b21d9a83fa5fa303e8f68",
+    "runner": "GitHub-hosted ubuntu-24.04 x86_64",
+    "build_profile": "release",
+    "inference_threads": 2
+  },
+  "engine": "whisper-rs",
+  "model": {
+    "id": "whisper-tiny-en",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+    "license": "MIT"
+  },
+  "fixture": {
+    "id": "jfk-inaugural-first-141s",
+    "audio_path": "benchmarks/fixtures/jfk-inaugural-first-141s.wav",
+    "audio_sha256": "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c",
+    "bytes": 4512078,
+    "duration_seconds": 141.0,
+    "sample_rate_hz": 16000,
+    "channels": 1,
+    "source_url": "https://commons.wikimedia.org/wiki/File:JFK_inaugural_address.ogg?oldid=1302604457",
+    "original_recording_source": "John F. Kennedy Presidential Library & Museum",
+    "original_source_sha256": "a257580da6eda796ed1c703e545865005753f7cb20cc042e0db3c44de82274fc",
+    "rights": "Wikimedia Commons identifies the archival recording as public domain and applies Public Domain Mark 1.0.",
+    "reference_transcript": "The corresponding speech text in the Commons file description page for the official archival recording.",
+    "normalization": "WER lowercases and strips punctuation before whitespace tokenization; CER lowercases, strips punctuation and ignores whitespace."
+  },
+  "scores": {
+    "word_errors": 8,
+    "reference_words": 230,
+    "wer": 0.034782608695652174,
+    "character_errors": 18,
+    "reference_characters_without_spaces": 1039,
+    "cer": 0.017324350336862367
+  },
+  "runtime": {
+    "wall_seconds": 5.500218015999998,
+    "real_time_factor": 0.0390086384113475,
+    "peak_child_rss_kib": 400328
+  },
+  "offline_evidence": "The inference step ran under strace network tracing; the workflow's AF_INET/AF_INET6/IP-socket check found no matching network events.",
+  "not_measured": [
+    "multilingual accuracy",
+    "timestamp accuracy against independently aligned boundaries",
+    "noise robustness",
+    "silence classification",
+    "physical audio-device behavior"
+  ],
+  "limitations": [
+    "One English recording from one speaker is a reproducibility case, not a representative accuracy benchmark.",
+    "The reference transcript is sourced from the Commons file description; no independently time-aligned word boundaries are provided.",
+    "The Linux hosted-runner performance result does not represent other CPU architectures or user hardware."
+  ]
+}
