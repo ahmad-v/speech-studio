@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "fixture_id": "jfk-inaugural-first-141s",
+  "audio_file": "jfk-inaugural-first-141s.wav",
+  "audio_sha256": "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c",
+  "audio_bytes": 4512078,
+  "duration_seconds": 141.0,
+  "sample_rate_hz": 16000,
+  "channels": 1,
+  "sample_format": "signed PCM 16-bit little-endian",
+  "source_recording": {
+    "title": "JFK inaugural address.ogg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:JFK_inaugural_address.ogg?oldid=1302604457",
+    "original_recording_source": "John F. Kennedy Presidential Library & Museum",
+    "original_file_sha256": "a257580da6eda796ed1c703e545865005753f7cb20cc042e0db3c44de82274fc",
+    "rights": "Wikimedia Commons identifies this official U.S. government recording as public domain and marks it free of known copyright and neighboring-right restrictions (Public Domain Mark 1.0). The clip is a 141-second PCM conversion from the beginning of that recording.",
+    "conversion": "FFmpeg 7.1.5; -t 141 -ac 1 -ar 16000 -sample_fmt s16 -c:a pcm_s16le"
+  },
+  "reference_text": "Vice President Johnson, Mr. Speaker, Mr. Chief Justice, President Eisenhower, Vice President Nixon, President Truman, Reverend Clergy, fellow citizens: We observe today not a victory of party but a celebration of freedom—symbolizing an end as well as a beginning—signifying renewal as well as change. For I have sworn before you and Almighty God the same solemn oath our forebears prescribed nearly a century and three quarters ago. The world is very different now. For man holds in his mortal hands the power to abolish all forms of human poverty and all forms of human life. And yet the same revolutionary beliefs for which our forebears fought are still at issue around the globe—the belief that the rights of man come not from the generosity of the state but from the hand of God. We dare not forget today that we are the heirs of that first revolution. Let the word go forth from this time and place, to friend and foe alike, that the torch has been passed to a new generation of Americans—born in this century, tempered by war, disciplined by a hard and bitter peace, proud of our ancient heritage—and unwilling to witness or permit the slow undoing of those human rights to which this nation has always been committed, and to which we are committed today at home and around the world.",
+  "transcript_source": "The corresponding speech text in the Commons file description page for the official archival recording; spelling and punctuation are retained from that transcript.",
+  "limitations": [
+    "One English-language recording of a single speaker; not a representative multilingual or noise-robustness benchmark.",
+    "The 141-second duration includes natural pauses; this fixture does not provide independently aligned word timestamps.",
+    "The reference does not cover audience response or non-speech events after the selected excerpt."
+  ]
+}
