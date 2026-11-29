@@ -8,8 +8,15 @@ import unittest
 import wave
 from pathlib import Path
 import tarfile
+from unittest.mock import patch
 
-from prepare_fleurs_multilingual import extract_selected, parse_samples, read_manifest, safe_member_name
+from prepare_fleurs_multilingual import (
+    _prepare_in_directory,
+    extract_selected,
+    parse_samples,
+    read_manifest,
+    safe_member_name,
+)
 
 
 LIMITS = {
@@ -110,6 +117,43 @@ class FleursPreparationTests(unittest.TestCase):
                 self.assertEqual((audio.getframerate(), audio.getnchannels(), audio.getsampwidth(), audio.getnframes()),
                                  (16000, 1, 2, 5))
                 self.assertEqual(struct.unpack("<5h", audio.readframes(5)), (-32768, -16384, 0, 16384, 32767))
+
+    def test_prepared_manifest_carries_the_pinned_normalization_description(self):
+        manifest = read_manifest()
+        manifest["languages"] = [manifest["languages"][0]]
+        manifest["limits"]["samples_per_language"] = 1
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "prepared"
+            output.mkdir()
+
+            def write_download(_url, destination, *_args):
+                destination.write_bytes(b"pinned placeholder")
+
+            sample = {
+                "dataset_record_id": "record-1",
+                "source_audio": "sample.wav",
+                "reference": "reference",
+                "sample_frames": 1,
+                "dataset_gender_label": "FEMALE",
+            }
+            normalized = {
+                **sample,
+                "locale": "de_de",
+                "file": "de_de-sample.wav",
+                "source_archive_member": "audio/sample.wav",
+                "source_audio_bytes": 1,
+                "source_audio_sha256": "0" * 64,
+                "audio_bytes": 46,
+                "audio_sha256": "1" * 64,
+                "audio_normalization": "canonical pcm16",
+                "duration_seconds": 1 / 16000,
+            }
+            with patch("prepare_fleurs_multilingual.download_verified", side_effect=write_download), \
+                    patch("prepare_fleurs_multilingual.parse_samples", return_value=[sample]), \
+                    patch("prepare_fleurs_multilingual.extract_selected", return_value=[normalized]):
+                result = _prepare_in_directory(output, manifest)
+
+        self.assertEqual(result["audio_normalization"], manifest["audio_normalization"])
 
     def test_rejects_audio_frame_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
