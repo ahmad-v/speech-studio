@@ -341,7 +341,7 @@ pub(crate) fn encode_workspace_project_with_speakers(
             audio_path,
             transcript_offset_ms,
             segments: cues,
-            speaker_metadata,
+            speaker_metadata: metadata,
         })
         .map_err(|error| error.to_string());
     }

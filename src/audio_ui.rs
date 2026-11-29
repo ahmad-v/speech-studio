@@ -860,16 +860,22 @@ impl State {
                         return Task::none();
                     }
                 };
+                let audio_source_for_save = self
+                    .view
+                    .audio_path
+                    .as_ref()
+                    .or(self.linked_audio.as_ref())
+                    .cloned();
                 match save_project(
                     &path,
                     self.cues.cues(),
-                    self.view.audio_path.as_deref(),
+                    audio_source_for_save.as_deref(),
                     self.cues.transcript_offset_ms(),
                     current_speaker_metadata.as_ref(),
                 ) {
                     Ok(()) => {
                         self.speaker_metadata = current_speaker_metadata;
-                        self.linked_audio = self.view.audio_path.as_ref().and_then(|audio| {
+                        self.linked_audio = audio_source_for_save.as_deref().and_then(|audio| {
                             relative_media_path(&path, audio).ok().map(PathBuf::from)
                         });
                         self.notice = format!("Saved audio workspace project to {}", path.display())
@@ -2199,5 +2205,26 @@ mod speaker_workspace_tests {
         assert_eq!(restored.segments[0].text, "Edited first");
         assert_eq!(restored.segments[0].start_ms, 200);
         assert_eq!(restored.segments[1].speaker_index, Some(1));
+    }
+
+    #[test]
+    fn saving_without_decoding_linked_media_keeps_its_relative_path() {
+        let root = tempfile::tempdir().unwrap();
+        let project_dir = root.path().join("project");
+        let media_dir = root.path().join("media");
+        std::fs::create_dir(&project_dir).unwrap();
+        std::fs::create_dir(&media_dir).unwrap();
+        let audio = media_dir.join("interview.wav");
+        std::fs::write(&audio, b"audio fixture").unwrap();
+        let project = project_dir.join("session.json");
+        let cues = crate::parse("1\n00:00:00,100 --> 00:00:01,000\nHello").unwrap();
+
+        save_project(&project, &cues, Some(&audio), -50, None).unwrap();
+
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(project).unwrap()).unwrap();
+        assert_eq!(saved["schema_version"], 3);
+        assert_eq!(saved["audio_path"], "../media/interview.wav");
+        assert_eq!(saved["transcript_offset_ms"], -50);
     }
 }
