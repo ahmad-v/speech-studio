@@ -1,0 +1,460 @@
+{
+  "schema_version": 1,
+  "workflow_run_id": 46290724177,
+  "workflow_url": "https://github.com/ahmad-v/speech-studio/actions/runs/46290724177",
+  "source_commit": "8e062c2f058b74d65736f8d73f57540ad733fbed",
+  "model_pack": {
+    "id": "tts-en-us-kitten-nano-v0_8-int8",
+    "version": "Kitten TTS Nano 0.8 int8 / sherpa-onnx 2.0.3",
+    "source_archive_sha256": "6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd",
+    "model_license": "Apache-2.0",
+    "voice_assets_license": "Apache-2.0 (same pinned upstream model repository)",
+    "lexicon_license": "BSD-style Carnegie Mellon University license; retain CMUDICT-LICENSE"
+  },
+  "verification": {
+    "targets_passed": 5,
+    "targets_required": 5,
+    "each_target": "Built native TTS binary, verified extracted pack against app-pinned SHA-256 manifest, synthesized all eight voices with example inputs covering numeric text, punctuation, Latin accents and Unicode, varied speeds (0.75/1.0/1.5), validated mono PCM16 24 kHz WAV format/duration/size, and verified no-overwrite collision preserves an existing output.",
+    "offline_network_isolation": "not performed in this workflow; model assets were local to the extracted bundle, but network access was not independently denied or syscall-traced during synthesis.",
+    "memory": "not measured",
+    "intelligibility_naturalness_pronunciation": "not evaluated; successful valid WAV generation is not a speech quality claim",
+    "physical_audio_devices": "not tested"
+  },
+  "targets": {
+    "aarch64-pc-windows-msvc": {
+      "job_id": 141433577650,
+      "runner": "GitHub-hosted windows-11-arm (native ARM64)",
+      "archive": {
+        "filename": "speech-studio-0.1.0~alpha1-aarch64-pc-windows-msvc-preview-tts-tts-en-us-kitten-nano-v0_8-int8.zip",
+        "compressed_bytes": 36387055,
+        "sha256": "98a3799f243f18c285fdfed0da1bb5b6e3e04e253933fa15d6f651a89b7faa9d"
+      },
+      "synthesis": {
+        "tts_model_pack": "tts-en-us-kitten-nano-v0_8-int8",
+        "voices": [
+          {
+            "voice": "Jasper",
+            "speed": 0.75,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 2.563078399999995,
+            "audio_duration_seconds": 3.401,
+            "real_time_factor": 0.7536249338429859,
+            "wav_bytes": 163292
+          },
+          {
+            "voice": "Bella",
+            "speed": 1.0,
+            "input_utf8_bytes": 48,
+            "wall_seconds": 2.4984792000000198,
+            "audio_duration_seconds": 2.7371666666666665,
+            "real_time_factor": 0.9127976131035815,
+            "wav_bytes": 131428
+          },
+          {
+            "voice": "Bruno",
+            "speed": 1.5,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 2.0017411999999695,
+            "audio_duration_seconds": 1.8212916666666668,
+            "real_time_factor": 1.0990777790487352,
+            "wav_bytes": 87466
+          },
+          {
+            "voice": "Luna",
+            "speed": 0.75,
+            "input_utf8_bytes": 40,
+            "wall_seconds": 3.0308731999999736,
+            "audio_duration_seconds": 4.023375,
+            "real_time_factor": 0.7533161089880943,
+            "wav_bytes": 193166
+          },
+          {
+            "voice": "Hugo",
+            "speed": 1.0,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 2.212938799999961,
+            "audio_duration_seconds": 2.492625,
+            "real_time_factor": 0.8877945138157408,
+            "wav_bytes": 119690
+          },
+          {
+            "voice": "Rosie",
+            "speed": 1.5,
+            "input_utf8_bytes": 53,
+            "wall_seconds": 1.7029539000000113,
+            "audio_duration_seconds": 0.8974166666666666,
+            "real_time_factor": 1.8976178660971434,
+            "wav_bytes": 43120
+          },
+          {
+            "voice": "Leo",
+            "speed": 0.75,
+            "input_utf8_bytes": 25,
+            "wall_seconds": 2.3405622999999878,
+            "audio_duration_seconds": 2.504208333333333,
+            "real_time_factor": 0.9346515898237918,
+            "wav_bytes": 120246
+          },
+          {
+            "voice": "Kiki",
+            "speed": 1.0,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 2.274677699999984,
+            "audio_duration_seconds": 1.920625,
+            "real_time_factor": 1.1843424406117715,
+            "wav_bytes": 92234
+          }
+        ],
+        "existing_output_preservation": "passed"
+      }
+    },
+    "aarch64-unknown-linux-gnu": {
+      "job_id": 141433577676,
+      "runner": "GitHub-hosted ubuntu-24.04-arm (native ARM64)",
+      "archive": {
+        "filename": "speech-studio-0.1.0~alpha1-aarch64-unknown-linux-gnu-preview-tts-tts-en-us-kitten-nano-v0_8-int8.tar.gz",
+        "compressed_bytes": 41834240,
+        "sha256": "c54e4e89953c0cb674d69a6bc89aedf04666b3224406a54cfcd8b9809f05d2a2"
+      },
+      "synthesis": {
+        "tts_model_pack": "tts-en-us-kitten-nano-v0_8-int8",
+        "voices": [
+          {
+            "voice": "Jasper",
+            "speed": 0.75,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 1.774710472000038,
+            "audio_duration_seconds": 3.3863333333333334,
+            "real_time_factor": 0.524080265380462,
+            "wav_bytes": 162588
+          },
+          {
+            "voice": "Bella",
+            "speed": 1.0,
+            "input_utf8_bytes": 48,
+            "wall_seconds": 1.7228637539999454,
+            "audio_duration_seconds": 2.7786666666666666,
+            "real_time_factor": 0.6200325410268518,
+            "wav_bytes": 133420
+          },
+          {
+            "voice": "Bruno",
+            "speed": 1.5,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 1.4273474899999883,
+            "audio_duration_seconds": 1.8404583333333333,
+            "real_time_factor": 0.7755391492155423,
+            "wav_bytes": 88386
+          },
+          {
+            "voice": "Luna",
+            "speed": 0.75,
+            "input_utf8_bytes": 40,
+            "wall_seconds": 2.072338590000072,
+            "audio_duration_seconds": 4.025166666666666,
+            "real_time_factor": 0.5148454117842091,
+            "wav_bytes": 193252
+          },
+          {
+            "voice": "Hugo",
+            "speed": 1.0,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 1.5569085989999394,
+            "audio_duration_seconds": 2.493875,
+            "real_time_factor": 0.6242929573454722,
+            "wav_bytes": 119750
+          },
+          {
+            "voice": "Rosie",
+            "speed": 1.5,
+            "input_utf8_bytes": 53,
+            "wall_seconds": 1.219249053999988,
+            "audio_duration_seconds": 0.8974166666666666,
+            "real_time_factor": 1.3586209163339082,
+            "wav_bytes": 43120
+          },
+          {
+            "voice": "Leo",
+            "speed": 0.75,
+            "input_utf8_bytes": 25,
+            "wall_seconds": 1.6329400270000178,
+            "audio_duration_seconds": 2.4834583333333335,
+            "real_time_factor": 0.6575266454373173,
+            "wav_bytes": 119250
+          },
+          {
+            "voice": "Kiki",
+            "speed": 1.0,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 1.5251813649999804,
+            "audio_duration_seconds": 1.901,
+            "real_time_factor": 0.8023047685428618,
+            "wav_bytes": 91292
+          }
+        ],
+        "existing_output_preservation": "passed"
+      }
+    },
+    "x86_64-unknown-linux-gnu": {
+      "job_id": 141433577686,
+      "runner": "GitHub-hosted ubuntu-24.04 (native x64)",
+      "archive": {
+        "filename": "speech-studio-0.1.0~alpha1-x86_64-unknown-linux-gnu-preview-tts-tts-en-us-kitten-nano-v0_8-int8.tar.gz",
+        "compressed_bytes": 43732164,
+        "sha256": "49c4c98206bf4933a00d653e555b944ecb135fa2ab7909b05772858b2263ab56"
+      },
+      "synthesis": {
+        "tts_model_pack": "tts-en-us-kitten-nano-v0_8-int8",
+        "voices": [
+          {
+            "voice": "Jasper",
+            "speed": 0.75,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 1.6020347799999968,
+            "audio_duration_seconds": 3.4179583333333334,
+            "real_time_factor": 0.46871103265838426,
+            "wav_bytes": 164106
+          },
+          {
+            "voice": "Bella",
+            "speed": 1.0,
+            "input_utf8_bytes": 48,
+            "wall_seconds": 1.576596582000036,
+            "audio_duration_seconds": 2.778875,
+            "real_time_factor": 0.5673506660069402,
+            "wav_bytes": 133430
+          },
+          {
+            "voice": "Bruno",
+            "speed": 1.5,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 1.264968103000001,
+            "audio_duration_seconds": 1.8387916666666666,
+            "real_time_factor": 0.6879344332102156,
+            "wav_bytes": 88306
+          },
+          {
+            "voice": "Luna",
+            "speed": 0.75,
+            "input_utf8_bytes": 40,
+            "wall_seconds": 1.8647506209999847,
+            "audio_duration_seconds": 4.015708333333333,
+            "real_time_factor": 0.4643640588937156,
+            "wav_bytes": 192798
+          },
+          {
+            "voice": "Hugo",
+            "speed": 1.0,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 1.3868084179999869,
+            "audio_duration_seconds": 2.49975,
+            "real_time_factor": 0.5547788450845031,
+            "wav_bytes": 120032
+          },
+          {
+            "voice": "Rosie",
+            "speed": 1.5,
+            "input_utf8_bytes": 53,
+            "wall_seconds": 1.1005489830000101,
+            "audio_duration_seconds": 0.8975833333333333,
+            "real_time_factor": 1.2261245748769958,
+            "wav_bytes": 43128
+          },
+          {
+            "voice": "Leo",
+            "speed": 0.75,
+            "input_utf8_bytes": 25,
+            "wall_seconds": 1.5018935420000048,
+            "audio_duration_seconds": 2.4953333333333334,
+            "real_time_factor": 0.6018809278653505,
+            "wav_bytes": 119820
+          },
+          {
+            "voice": "Kiki",
+            "speed": 1.0,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 1.3726346210000315,
+            "audio_duration_seconds": 1.8995416666666667,
+            "real_time_factor": 0.7226135888920738,
+            "wav_bytes": 91222
+          }
+        ],
+        "existing_output_preservation": "passed"
+      }
+    },
+    "x86_64-pc-windows-msvc": {
+      "job_id": 141433577687,
+      "runner": "GitHub-hosted windows-2025 (native x64)",
+      "archive": {
+        "filename": "speech-studio-0.1.0~alpha1-x86_64-pc-windows-msvc-preview-tts-tts-en-us-kitten-nano-v0_8-int8.zip",
+        "compressed_bytes": 37004702,
+        "sha256": "638974e4d41bdd1893015501fea607fb02c8e950f6fe4abb71e093b62e087354"
+      },
+      "synthesis": {
+        "tts_model_pack": "tts-en-us-kitten-nano-v0_8-int8",
+        "voices": [
+          {
+            "voice": "Jasper",
+            "speed": 0.75,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 3.298000100000081,
+            "audio_duration_seconds": 3.451375,
+            "real_time_factor": 0.9555612183550269,
+            "wav_bytes": 165710
+          },
+          {
+            "voice": "Bella",
+            "speed": 1.0,
+            "input_utf8_bytes": 48,
+            "wall_seconds": 3.1068594000000758,
+            "audio_duration_seconds": 2.76825,
+            "real_time_factor": 1.1223189379572205,
+            "wav_bytes": 132920
+          },
+          {
+            "voice": "Bruno",
+            "speed": 1.5,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 2.573646399999916,
+            "audio_duration_seconds": 1.824,
+            "real_time_factor": 1.4109903508771469,
+            "wav_bytes": 87596
+          },
+          {
+            "voice": "Luna",
+            "speed": 0.75,
+            "input_utf8_bytes": 40,
+            "wall_seconds": 3.740786500000013,
+            "audio_duration_seconds": 4.015083333333333,
+            "real_time_factor": 0.9316834021709836,
+            "wav_bytes": 192768
+          },
+          {
+            "voice": "Hugo",
+            "speed": 1.0,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 2.764342700000043,
+            "audio_duration_seconds": 2.496166666666667,
+            "real_time_factor": 1.1074351472257633,
+            "wav_bytes": 119860
+          },
+          {
+            "voice": "Rosie",
+            "speed": 1.5,
+            "input_utf8_bytes": 53,
+            "wall_seconds": 2.1777773000000025,
+            "audio_duration_seconds": 0.8975833333333333,
+            "real_time_factor": 2.4262675331909787,
+            "wav_bytes": 43128
+          },
+          {
+            "voice": "Leo",
+            "speed": 0.75,
+            "input_utf8_bytes": 25,
+            "wall_seconds": 2.883658100000048,
+            "audio_duration_seconds": 2.4782083333333333,
+            "real_time_factor": 1.1636060056828883,
+            "wav_bytes": 118998
+          },
+          {
+            "voice": "Kiki",
+            "speed": 1.0,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 2.635072300000047,
+            "audio_duration_seconds": 1.9207916666666667,
+            "real_time_factor": 1.3718678322740434,
+            "wav_bytes": 92242
+          }
+        ],
+        "existing_output_preservation": "passed"
+      }
+    },
+    "aarch64-apple-darwin": {
+      "job_id": 141433577707,
+      "runner": "GitHub-hosted macos-15 (native Apple Silicon)",
+      "archive": {
+        "filename": "speech-studio-0.1.0~alpha1-aarch64-apple-darwin-preview-tts-tts-en-us-kitten-nano-v0_8-int8.tar.gz",
+        "compressed_bytes": 35735762,
+        "sha256": "ba7b61e6cf6f9f986bc227029085bdca49bb5b144714fefce02dd3aab4b0a2f8"
+      },
+      "synthesis": {
+        "tts_model_pack": "tts-en-us-kitten-nano-v0_8-int8",
+        "voices": [
+          {
+            "voice": "Jasper",
+            "speed": 0.75,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 3.042713875000004,
+            "audio_duration_seconds": 3.4046666666666665,
+            "real_time_factor": 0.8936892133346399,
+            "wav_bytes": 163468
+          },
+          {
+            "voice": "Bella",
+            "speed": 1.0,
+            "input_utf8_bytes": 48,
+            "wall_seconds": 2.566830207999942,
+            "audio_duration_seconds": 2.7741666666666664,
+            "real_time_factor": 0.9252617151096217,
+            "wav_bytes": 133204
+          },
+          {
+            "voice": "Bruno",
+            "speed": 1.5,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 1.7165352920000032,
+            "audio_duration_seconds": 1.8382916666666667,
+            "real_time_factor": 0.9337665633400594,
+            "wav_bytes": 88282
+          },
+          {
+            "voice": "Luna",
+            "speed": 0.75,
+            "input_utf8_bytes": 40,
+            "wall_seconds": 3.0982663340000727,
+            "audio_duration_seconds": 4.024666666666667,
+            "real_time_factor": 0.7698193640881413,
+            "wav_bytes": 193228
+          },
+          {
+            "voice": "Hugo",
+            "speed": 1.0,
+            "input_utf8_bytes": 37,
+            "wall_seconds": 2.134927666000067,
+            "audio_duration_seconds": 2.4972083333333335,
+            "real_time_factor": 0.8549257334690672,
+            "wav_bytes": 119910
+          },
+          {
+            "voice": "Rosie",
+            "speed": 1.5,
+            "input_utf8_bytes": 53,
+            "wall_seconds": 1.6694493749999992,
+            "audio_duration_seconds": 0.8975833333333333,
+            "real_time_factor": 1.85993802803825,
+            "wav_bytes": 43128
+          },
+          {
+            "voice": "Leo",
+            "speed": 0.75,
+            "input_utf8_bytes": 25,
+            "wall_seconds": 2.3356476250000924,
+            "audio_duration_seconds": 2.4879166666666666,
+            "real_time_factor": 0.9387965667392768,
+            "wav_bytes": 119464
+          },
+          {
+            "voice": "Kiki",
+            "speed": 1.0,
+            "input_utf8_bytes": 45,
+            "wall_seconds": 1.772195459000045,
+            "audio_duration_seconds": 1.9032083333333334,
+            "real_time_factor": 0.931162095058806,
+            "wav_bytes": 91398
+          }
+        ],
+        "existing_output_preservation": "passed"
+      }
+    }
+  }
+}

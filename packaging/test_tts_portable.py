@@ -67,6 +67,31 @@ class TtsPortableTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "unexpected WAV format"):
                 portable.verify_tts_portable_pack("speech-studio", self.root)
 
+    def test_five_target_pack_evidence_preserves_verification_limits(self):
+        evidence = Path(__file__).parent / "evidence" / "tts-five-target-offline-pack-run46290724177.json"
+        record = __import__("json").loads(evidence.read_text(encoding="utf-8"))
+        self.assertEqual(record["workflow_run_id"], 46290724177)
+        self.assertEqual(record["verification"]["targets_passed"], 5)
+        self.assertEqual(record["verification"]["targets_required"], 5)
+        self.assertEqual(set(record["targets"]), {
+            "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc",
+            "aarch64-apple-darwin",
+        })
+        for target in record["targets"].values():
+            archive = target["archive"]
+            self.assertEqual(len(archive["sha256"]), 64)
+            self.assertEqual(target["synthesis"]["existing_output_preservation"], "passed")
+            self.assertEqual(len(target["synthesis"]["voices"]), 8)
+            for voice in target["synthesis"]["voices"]:
+                self.assertGreater(voice["audio_duration_seconds"], 0)
+                self.assertLessEqual(voice["audio_duration_seconds"], 180)
+                self.assertGreaterEqual(voice["speed"], 0.75)
+                self.assertLessEqual(voice["speed"], 1.5)
+        self.assertIn("not performed", record["verification"]["offline_network_isolation"])
+        self.assertEqual(record["verification"]["memory"], "not measured")
+        self.assertIn("not evaluated", record["verification"]["intelligibility_naturalness_pronunciation"])
+
 
 if __name__ == "__main__":
     unittest.main()
