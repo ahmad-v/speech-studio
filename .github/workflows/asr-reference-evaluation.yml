@@ -37,9 +37,18 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: speech-asr-reference-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock') }}-release
+          key: speech-asr-reference-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.github/cmake/ggml-portable.cmake') }}-release
           restore-keys: |
             speech-asr-reference-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Invalidate cached Whisper native build
+        run: |
+          shopt -s nullglob
+          generated=(target/release/build/whisper-rs-sys-* target/release/.fingerprint/whisper-rs-sys-* target/release/deps/whisper_rs_sys-*)
+          if ((${#generated[@]} > 0)); then
+            rm -rf -- "${generated[@]}"
+          fi
+          echo "Removed ${#generated[@]} cached Whisper native build entries before configuring portable kernels."
 
       - name: Build pinned English model pack
         run: |
@@ -49,7 +58,9 @@ jobs:
         env:
           CARGO_BUILD_JOBS: 2
           CARGO_PROFILE_RELEASE_STRIP: symbols
-        run: cargo build --locked --release --no-default-features --features asr -j 2
+        run: |
+          cargo build --locked --release --no-default-features --features asr -j 2 -vv 2>&1 | tee "$RUNNER_TEMP/asr-build.log"
+          grep -F -- "-DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" "$RUNNER_TEMP/asr-build.log"
 
       - name: Install the verified model into an isolated benchmark directory
         run: |
