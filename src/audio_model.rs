@@ -300,6 +300,7 @@ pub(crate) fn encode_project(cues: &[Segment]) -> Result<Vec<u8>, String> {
     .map_err(|error| error.to_string())
 }
 
+#[cfg(test)]
 pub(crate) fn encode_workspace_project(
     cues: &[Segment],
     audio_path: Option<&str>,
