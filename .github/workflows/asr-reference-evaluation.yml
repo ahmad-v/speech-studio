@@ -47,11 +47,14 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: cargo build --locked --release --no-default-features --features asr -j 2
 
-      - name: Install model beside the built application
+      - name: Install the verified model into an isolated benchmark directory
         run: |
+          benchmark_app="$RUNNER_TEMP/asr-reference-app"
+          mkdir -p "$benchmark_app"
+          cp target/release/speech-studio "$benchmark_app/speech-studio"
           python3 packaging/install_whisper_model_pack.py \
             "$RUNNER_TEMP/asr-model-packs/whisper-tiny-en.zip" \
-            target/release --model-id whisper-tiny-en
+            "$benchmark_app" --model-id whisper-tiny-en
 
       - name: Verify public-domain archival reference audio
         run: |
@@ -74,7 +77,7 @@ jobs:
         run: |
           strace -f -e trace=network -o dist/asr-reference/network.trace \
             python3 benchmarks/evaluate_asr_reference.py \
-              target/release/speech-studio \
+              "$RUNNER_TEMP/asr-reference-app/speech-studio" \
               benchmarks/fixtures/jfk-inaugural-first-141s.wav \
               dist/asr-reference/metrics.json
           if grep -E 'AF_INET|AF_INET6|sin_port|sin6_port' dist/asr-reference/network.trace; then
