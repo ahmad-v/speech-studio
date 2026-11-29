@@ -430,10 +430,10 @@
     },
     {
       "operation": "diarize-transcript",
-      "description": "Map detected speaker turns to transcript cues by maximum overlap and write a versioned speaker-labeled JSON document",
+      "description": "Map detected speaker turns to transcript cues by maximum overlap; review and correct speaker labels in the audio workspace, persist them in schema v4 projects, and write a separate versioned JSON interchange document",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Cue overlap, deterministic ties, unlabeled gaps, serialization, manual renaming and reassignment are unit-tested; Check, Integration and all five native compilation targets passed in run 46192683500. Linux x64 installed model inference smoke passed in run 46192683538."
+      "fixture_status": "Existing cue overlap, deterministic ties, unlabeled gaps, serialization, manual renaming/reassignment and Linux x64 installed-model inference passed in run 46192683538. This change adds v4 normal-project persistence and restore tests; hosted Check/Integration verification is pending. Diarization quality and DER reference measurements remain unverified."
     },
     {
       "operation": "edit-diarized-transcript",

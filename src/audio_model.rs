@@ -148,6 +148,21 @@ pub(crate) struct DecodedWorkspaceProject {
     pub(crate) segments: Vec<Segment>,
     pub(crate) audio_path: Option<PathBuf>,
     pub(crate) transcript_offset_ms: i64,
+    pub(crate) speaker_metadata: Option<WorkspaceSpeakerMetadata>,
+}
+
+/// Recording-local speaker labels aligned to the project's cue order.
+/// Kept independent of the optional inference feature so projects can be
+/// inspected and preserved by builds that do not include diarization.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WorkspaceSpeakerMetadata {
+    pub(crate) schema_version: u32,
+    pub(crate) labels: Vec<String>,
+    pub(crate) speaker_by_cue: Vec<Option<u32>>,
+    pub(crate) engine: String,
+    pub(crate) model_pack: String,
+    pub(crate) limitations: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -170,11 +185,23 @@ struct WorkspaceProjectV3 {
     transcript_offset_ms: i64,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkspaceProjectV4 {
+    schema_version: u32,
+    segments: Vec<Segment>,
+    #[serde(default)]
+    audio_path: Option<String>,
+    #[serde(default)]
+    transcript_offset_ms: i64,
+    speaker_metadata: WorkspaceSpeakerMetadata,
+}
+
 pub(crate) fn decode_workspace_project(
     bytes: &[u8],
     is_json: bool,
 ) -> Result<DecodedWorkspaceProject, String> {
-    let (cues, audio_path, transcript_offset_ms) = if is_json {
+    let (cues, audio_path, transcript_offset_ms, speaker_metadata) = if is_json {
         let header: serde_json::Value =
             serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
         match header
@@ -184,7 +211,7 @@ pub(crate) fn decode_workspace_project(
             Some(1) => {
                 let project: Transcript =
                     serde_json::from_value(header).map_err(|error| error.to_string())?;
-                (project.segments, None, 0)
+                (project.segments, None, 0, None)
             }
             Some(2) => {
                 let project: WorkspaceProjectV2 =
@@ -196,7 +223,7 @@ pub(crate) fn decode_workspace_project(
                     .audio_path
                     .map(|path| validate_relative_audio_path(&path).map(PathBuf::from))
                     .transpose()?;
-                (project.segments, audio_path, 0)
+                (project.segments, audio_path, 0, None)
             }
             Some(3) => {
                 let project: WorkspaceProjectV3 =
@@ -209,13 +236,36 @@ pub(crate) fn decode_workspace_project(
                     .audio_path
                     .map(|path| validate_relative_audio_path(&path).map(PathBuf::from))
                     .transpose()?;
-                (project.segments, audio_path, project.transcript_offset_ms)
+                (
+                    project.segments,
+                    audio_path,
+                    project.transcript_offset_ms,
+                    None,
+                )
+            }
+            Some(4) => {
+                let project: WorkspaceProjectV4 =
+                    serde_json::from_value(header).map_err(|error| error.to_string())?;
+                if project.schema_version != 4 {
+                    return Err("Unsupported audio workspace project version".into());
+                }
+                validate_transcript_offset(project.transcript_offset_ms)?;
+                let audio_path = project
+                    .audio_path
+                    .map(|path| validate_relative_audio_path(&path).map(PathBuf::from))
+                    .transpose()?;
+                (
+                    project.segments,
+                    audio_path,
+                    project.transcript_offset_ms,
+                    Some(project.speaker_metadata),
+                )
             }
             _ => return Err("Unsupported transcript project version".into()),
         }
     } else {
         let source = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-        (parse(source).map_err(|error| error.message)?, None, 0)
+        (parse(source).map_err(|error| error.message)?, None, 0, None)
     };
     if cues.len() > MAX_CUES || cues.is_empty() {
         return Err("Project must contain between 1 and 20,000 cues".into());
@@ -224,10 +274,14 @@ pub(crate) fn decode_workspace_project(
     if parse(&draft).map_err(|error| error.message)? != cues {
         return Err("Transcript project does not round trip through SRT".into());
     }
+    if let Some(metadata) = &speaker_metadata {
+        validate_workspace_speakers(metadata, &cues)?;
+    }
     Ok(DecodedWorkspaceProject {
         segments: cues,
         audio_path,
         transcript_offset_ms,
+        speaker_metadata,
     })
 }
 
@@ -251,6 +305,15 @@ pub(crate) fn encode_workspace_project(
     audio_path: Option<&str>,
     transcript_offset_ms: i64,
 ) -> Result<Vec<u8>, String> {
+    encode_workspace_project_with_speakers(cues, audio_path, transcript_offset_ms, None)
+}
+
+pub(crate) fn encode_workspace_project_with_speakers(
+    cues: &[Segment],
+    audio_path: Option<&str>,
+    transcript_offset_ms: i64,
+    speaker_metadata: Option<&WorkspaceSpeakerMetadata>,
+) -> Result<Vec<u8>, String> {
     if cues.is_empty() || cues.len() > MAX_CUES {
         return Err("Project must contain between 1 and 20,000 cues".into());
     }
@@ -259,6 +322,29 @@ pub(crate) fn encode_workspace_project(
         return Err("Transcript project does not round trip through SRT".into());
     }
     validate_transcript_offset(transcript_offset_ms)?;
+    if let Some(metadata) = speaker_metadata {
+        validate_workspace_speakers(metadata, cues)?;
+        if let Some(path) = audio_path {
+            validate_relative_audio_path(path)?;
+        }
+        #[derive(serde::Serialize)]
+        struct WorkspaceProjectV4<'a> {
+            schema_version: u32,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            audio_path: Option<&'a str>,
+            transcript_offset_ms: i64,
+            segments: &'a [Segment],
+            speaker_metadata: &'a WorkspaceSpeakerMetadata,
+        }
+        return serde_json::to_vec_pretty(&WorkspaceProjectV4 {
+            schema_version: 4,
+            audio_path,
+            transcript_offset_ms,
+            segments: cues,
+            speaker_metadata,
+        })
+        .map_err(|error| error.to_string());
+    }
     if audio_path.is_some() || transcript_offset_ms != 0 {
         if let Some(path) = audio_path {
             validate_relative_audio_path(path)?;
@@ -281,6 +367,34 @@ pub(crate) fn encode_workspace_project(
     } else {
         encode_project(cues)
     }
+}
+
+fn validate_workspace_speakers(
+    metadata: &WorkspaceSpeakerMetadata,
+    cues: &[Segment],
+) -> Result<(), String> {
+    if metadata.schema_version != 1
+        || metadata.labels.len() > 100
+        || metadata.speaker_by_cue.len() != cues.len()
+        || metadata.labels.iter().any(|label| {
+            let trimmed = label.trim();
+            trimmed.is_empty() || trimmed.len() > 128 || trimmed.chars().any(char::is_control)
+        })
+        || metadata
+            .speaker_by_cue
+            .iter()
+            .flatten()
+            .any(|index| *index as usize >= metadata.labels.len())
+        || metadata.engine.trim().is_empty()
+        || metadata.engine.len() > 256
+        || metadata.model_pack.trim().is_empty()
+        || metadata.model_pack.len() > 256
+        || metadata.limitations.trim().is_empty()
+        || metadata.limitations.len() > 16 * 1024
+    {
+        return Err("Invalid speaker metadata or cue alignment in audio project".into());
+    }
+    Ok(())
 }
 
 fn validate_transcript_offset(offset_ms: i64) -> Result<(), String> {
@@ -751,12 +865,14 @@ mod tests {
             Some(PathBuf::from("../media/interview.wav"))
         );
         assert_eq!(project.transcript_offset_ms, 0);
+        assert_eq!(project.speaker_metadata, None);
 
         let legacy = encode_project(&cues).unwrap();
         let migrated = decode_workspace_project(&legacy, true).unwrap();
         assert_eq!(migrated.segments, cues);
         assert_eq!(migrated.audio_path, None);
         assert_eq!(migrated.transcript_offset_ms, 0);
+        assert_eq!(migrated.speaker_metadata, None);
     }
 
     #[test]
@@ -773,13 +889,70 @@ mod tests {
             Some(PathBuf::from("../media/audio.wav"))
         );
         assert_eq!(decoded.transcript_offset_ms, -125);
+        assert_eq!(decoded.speaker_metadata, None);
 
         let v2 = br#"{"schema_version":2,"audio_path":"audio.wav","segments":[{"start_ms":100,"end_ms":1000,"text":"Hello"}]}"#;
         let migrated = decode_workspace_project(v2, true).unwrap();
         assert_eq!(migrated.transcript_offset_ms, 0);
         assert_eq!(migrated.audio_path, Some(PathBuf::from("audio.wav")));
+        assert_eq!(migrated.speaker_metadata, None);
         let invalid_offset = br#"{"schema_version":3,"transcript_offset_ms":400000000,"segments":[{"start_ms":100,"end_ms":1000,"text":"Hello"}]}"#;
         assert!(decode_workspace_project(invalid_offset, true).is_err());
+    }
+
+    #[test]
+    fn workspace_v4_roundtrips_recording_local_speaker_labels() {
+        let cues = crate::parse(
+            "1\n00:00:00,100 --> 00:00:01,000\nHello\n\n2\n00:00:01,100 --> 00:00:02,000\nWorld",
+        )
+        .unwrap();
+        let metadata = WorkspaceSpeakerMetadata {
+            schema_version: 1,
+            labels: vec!["Host".into(), "Guest".into()],
+            speaker_by_cue: vec![Some(0), Some(1)],
+            engine: "sherpa-onnx 2.0.3".into(),
+            model_pack: "speaker-diarization-pyannote3-3dspeaker-v1".into(),
+            limitations: "Recording-local clusters; review labels.".into(),
+        };
+        let bytes = encode_workspace_project_with_speakers(
+            &cues,
+            Some("../media/interview.wav"),
+            25,
+            Some(&metadata),
+        )
+        .unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(value["schema_version"], 4);
+        assert_eq!(value["speaker_metadata"]["labels"][0], "Host");
+        let restored = decode_workspace_project(&bytes, true).unwrap();
+        assert_eq!(restored.segments, cues);
+        assert_eq!(restored.transcript_offset_ms, 25);
+        assert_eq!(restored.audio_path, Some(PathBuf::from("../media/interview.wav")));
+        assert_eq!(restored.speaker_metadata, Some(metadata));
+
+        let mut tampered = value;
+        tampered["speaker_metadata"]["speaker_by_cue"][0] = serde_json::json!(7);
+        assert!(decode_workspace_project(&serde_json::to_vec(&tampered).unwrap(), true).is_err());
+    }
+
+    #[test]
+    fn workspace_v4_rejects_misaligned_or_unknown_speaker_assignments() {
+        let cues = crate::parse("1\n00:00:00,100 --> 00:00:01,000\nHello").unwrap();
+        let invalid = WorkspaceSpeakerMetadata {
+            schema_version: 1,
+            labels: vec!["Host".into()],
+            speaker_by_cue: vec![Some(1)],
+            engine: "engine".into(),
+            model_pack: "pack".into(),
+            limitations: "review".into(),
+        };
+        assert!(encode_workspace_project_with_speakers(&cues, None, 0, Some(&invalid)).is_err());
+
+        let misaligned = WorkspaceSpeakerMetadata {
+            speaker_by_cue: Vec::new(),
+            ..invalid
+        };
+        assert!(encode_workspace_project_with_speakers(&cues, None, 0, Some(&misaligned)).is_err());
     }
 
     #[test]
