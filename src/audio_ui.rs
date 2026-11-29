@@ -4,8 +4,9 @@ use crate::recording::{enumerate_inputs, start_capture, CaptureSession, InputDev
 use crate::{
     audio_model::{
         active_cue_at_audio_position, audio_position_for_cue, clamp_seek, decode_workspace_project,
-        encode_workspace_project, format_time, matching_cue_indices, parse_transcript_offset,
-        transport_action, waveform_seek, CueHistory, DecodedWorkspaceProject, TransportAction,
+        encode_workspace_project_with_speakers, format_time, matching_cue_indices,
+        parse_transcript_offset, transport_action, waveform_seek, CueHistory,
+        DecodedWorkspaceProject, TransportAction, WorkspaceSpeakerMetadata,
     },
     load_playback_clip, open_audio_decoder, parse_stamp, stamp, PlaybackClip, Segment,
 };
@@ -208,6 +209,7 @@ struct State {
     find_text: String,
     replacement_text: String,
     linked_audio: Option<PathBuf>,
+    speaker_metadata: Option<WorkspaceSpeakerMetadata>,
     notice: String,
     #[cfg(feature = "asr")]
     asr_model: AsrModel,
@@ -284,6 +286,7 @@ impl State {
                 find_text: String::new(),
                 replacement_text: String::new(),
                 linked_audio: None,
+                speaker_metadata: None,
                 notice: String::new(),
                 #[cfg(feature = "asr")]
                 asr_model: AsrModel::EnglishTiny,
@@ -465,6 +468,11 @@ impl State {
                             let count = segments.len();
                             match self.cues.replace_all(segments) {
                                 Ok(()) => {
+                                    self.speaker_metadata = None;
+                                    #[cfg(feature = "tts")]
+                                    {
+                                        self.diarized = None;
+                                    }
                                     self.selected_cue = None;
                                     self.page_start = 0;
                                     self.cue_start_text.clear();
@@ -588,7 +596,18 @@ impl State {
                             document.segments.iter().filter(|cue| cue.speaker_index.is_some()).count(),
                             document.speaker_labels.len(),
                         );
-                        self.diarized = Some(document);
+                        match workspace_speaker_metadata(&document, self.cues.cues()) {
+                            Ok(metadata) => {
+                                self.speaker_metadata = Some(metadata);
+                                self.diarized = Some(document);
+                            }
+                            Err(error) => {
+                                self.diarized = None;
+                                self.speaker_metadata = None;
+                                self.notice =
+                                    format!("Diarization result was not retained: {error}");
+                            }
+                        }
                     }
                     Err(error) => self.notice = format!("Speaker diarization failed: {error}"),
                 }
@@ -752,17 +771,32 @@ impl State {
             Message::TranscriptPicked(Some(path)) => match load_transcript(&path) {
                 Ok(project) => {
                     #[cfg(feature = "tts")]
+                    let loaded_diarization = match project
+                        .speaker_metadata
+                        .as_ref()
+                        .map(|metadata| diarized_from_workspace(&project.segments, metadata))
+                        .transpose()
+                    {
+                        Ok(document) => document,
+                        Err(error) => {
+                            self.notice = format!("Could not open transcript: {error}");
+                            return Task::none();
+                        }
+                    };
+                    #[cfg(feature = "tts")]
                     {
                         self.diarization_job.cancel();
                         self.diarization_busy = false;
-                        self.diarized = None;
+                        self.diarized = loaded_diarization;
                     }
                     let count = project.segments.len();
                     let crate::audio_model::DecodedWorkspaceProject {
                         segments,
                         audio_path,
                         transcript_offset_ms,
+                        speaker_metadata,
                     } = project;
+                    self.speaker_metadata = speaker_metadata;
                     self.cues = CueHistory::with_transcript_offset(segments, transcript_offset_ms);
                     self.linked_audio = audio_path.map(|media| {
                         if media.is_absolute() {
@@ -805,14 +839,43 @@ impl State {
                 );
             }
             Message::ProjectSavePath(Some(path)) => {
+                #[cfg(feature = "tts")]
+                let current_speaker_metadata: Result<
+                    Option<WorkspaceSpeakerMetadata>,
+                    String,
+                > = self
+                    .diarized
+                    .as_ref()
+                    .map(|document| workspace_speaker_metadata(document, self.cues.cues()))
+                    .transpose();
+                #[cfg(not(feature = "tts"))]
+                let current_speaker_metadata: Result<
+                    Option<WorkspaceSpeakerMetadata>,
+                    String,
+                > = Ok(self.speaker_metadata.clone());
+                let current_speaker_metadata = match current_speaker_metadata {
+                    Ok(metadata) => metadata,
+                    Err(error) => {
+                        self.notice = format!("Could not save speaker assignments: {error}");
+                        return Task::none();
+                    }
+                };
+                let audio_source_for_save = self
+                    .view
+                    .audio_path
+                    .as_ref()
+                    .or(self.linked_audio.as_ref())
+                    .cloned();
                 match save_project(
                     &path,
                     self.cues.cues(),
-                    self.view.audio_path.as_deref(),
+                    audio_source_for_save.as_deref(),
                     self.cues.transcript_offset_ms(),
+                    current_speaker_metadata.as_ref(),
                 ) {
                     Ok(()) => {
-                        self.linked_audio = self.view.audio_path.as_ref().and_then(|audio| {
+                        self.speaker_metadata = current_speaker_metadata;
+                        self.linked_audio = audio_source_for_save.as_deref().and_then(|audio| {
                             relative_media_path(&path, audio).ok().map(PathBuf::from)
                         });
                         self.notice = format!("Saved audio workspace project to {}", path.display())
@@ -1220,7 +1283,7 @@ impl State {
 
         #[cfg(feature = "tts")]
         let diarization_controls = column![
-            text("Offline speaker diarization · labels are recording-local, not identity recognition"),
+            text("Offline speaker diarization · labels are recording-local, not identity recognition. Save the workspace project to retain speaker assignments."),
             row![
                 button(if self.diarization_busy { "Cancel diarization" } else { "Diarize loaded WAV" })
                     .on_press_maybe(if self.diarization_busy { Some(Message::CancelDiarization) } else if self.view.loaded && !cues.is_empty() { Some(Message::DiarizeTranscript) } else { None }),
@@ -1635,7 +1698,12 @@ fn load_transcript(path: &Path) -> Result<DecodedWorkspaceProject, String> {
         .extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
-    decode_workspace_project(&bytes, is_json)
+    let project = decode_workspace_project(&bytes, is_json)?;
+    #[cfg(feature = "tts")]
+    if let Some(metadata) = project.speaker_metadata.as_ref() {
+        diarized_from_workspace(&project.segments, metadata)?;
+    }
+    Ok(project)
 }
 
 fn save_project(
@@ -1643,6 +1711,7 @@ fn save_project(
     cues: &[Segment],
     audio_path: Option<&Path>,
     transcript_offset_ms: i64,
+    speaker_metadata: Option<&WorkspaceSpeakerMetadata>,
 ) -> Result<(), String> {
     if !path
         .extension()
@@ -1654,8 +1723,74 @@ fn save_project(
     let relative_audio = audio_path
         .map(|audio| relative_media_path(path, audio))
         .transpose()?;
-    let bytes = encode_workspace_project(cues, relative_audio.as_deref(), transcript_offset_ms)?;
+    let bytes = encode_workspace_project_with_speakers(
+        cues,
+        relative_audio.as_deref(),
+        transcript_offset_ms,
+        speaker_metadata,
+    )?;
     write_bytes(path, &bytes).map_err(|error| error.message)
+}
+
+#[cfg(feature = "tts")]
+fn workspace_speaker_metadata(
+    document: &crate::diarization::DiarizedTranscript,
+    cues: &[Segment],
+) -> Result<WorkspaceSpeakerMetadata, String> {
+    if document.segments.len() != cues.len() {
+        return Err(
+            "Speaker assignments no longer align with the current transcript; rerun diarization"
+                .into(),
+        );
+    }
+    let mut aligned = document.clone();
+    for (speaker_cue, cue) in aligned.segments.iter_mut().zip(cues) {
+        speaker_cue.start_ms = cue.start;
+        speaker_cue.end_ms = cue.end;
+        speaker_cue.text = cue.text.clone();
+    }
+    crate::diarization::validate_document(&aligned).map_err(|error| error.message)?;
+    Ok(WorkspaceSpeakerMetadata {
+        schema_version: aligned.schema_version,
+        labels: aligned.speaker_labels,
+        speaker_by_cue: aligned
+            .segments
+            .into_iter()
+            .map(|cue| cue.speaker_index)
+            .collect(),
+        engine: aligned.diarization_engine,
+        model_pack: aligned.model_pack,
+        limitations: aligned.limitations,
+    })
+}
+
+#[cfg(feature = "tts")]
+fn diarized_from_workspace(
+    cues: &[Segment],
+    metadata: &WorkspaceSpeakerMetadata,
+) -> Result<crate::diarization::DiarizedTranscript, String> {
+    if metadata.speaker_by_cue.len() != cues.len() {
+        return Err("Speaker assignments are not aligned with the saved transcript".into());
+    }
+    let document = crate::diarization::DiarizedTranscript {
+        schema_version: metadata.schema_version,
+        speaker_labels: metadata.labels.clone(),
+        segments: cues
+            .iter()
+            .zip(&metadata.speaker_by_cue)
+            .map(|(cue, speaker_index)| crate::diarization::SpeakerCue {
+                start_ms: cue.start,
+                end_ms: cue.end,
+                text: cue.text.clone(),
+                speaker_index: *speaker_index,
+            })
+            .collect(),
+        diarization_engine: metadata.engine.clone(),
+        model_pack: metadata.model_pack.clone(),
+        limitations: metadata.limitations.clone(),
+    };
+    crate::diarization::validate_document(&document).map_err(|error| error.message)?;
+    Ok(document)
 }
 
 fn relative_media_path(project_path: &Path, audio_path: &Path) -> Result<String, String> {
@@ -2028,4 +2163,68 @@ fn start_session(clip: &PlaybackClip, seek_ms: u64) -> Result<Session, String> {
         sink,
         _stream: stream,
     })
+}
+
+#[cfg(all(test, feature = "tts"))]
+mod speaker_workspace_tests {
+    use super::*;
+
+    #[test]
+    fn saved_speaker_indexes_restore_with_edited_workspace_cues() {
+        let cues = crate::parse(
+            "1\n00:00:00,200 --> 00:00:01,100\nEdited first\n\n2\n00:00:01,300 --> 00:00:02,100\nEdited second",
+        )
+        .unwrap();
+        let original = crate::diarization::DiarizedTranscript {
+            schema_version: 1,
+            speaker_labels: vec!["Host".into(), "Guest".into()],
+            segments: vec![
+                crate::diarization::SpeakerCue {
+                    start_ms: 100,
+                    end_ms: 1_000,
+                    text: "First".into(),
+                    speaker_index: Some(0),
+                },
+                crate::diarization::SpeakerCue {
+                    start_ms: 1_200,
+                    end_ms: 2_000,
+                    text: "Second".into(),
+                    speaker_index: Some(1),
+                },
+            ],
+            diarization_engine: "sherpa-onnx 2.0.3".into(),
+            model_pack: crate::diarization::PACK_ID.into(),
+            limitations: "Recording-local labels; review assignments.".into(),
+        };
+
+        let metadata = workspace_speaker_metadata(&original, &cues).unwrap();
+        assert_eq!(metadata.speaker_by_cue, vec![Some(0), Some(1)]);
+        let restored = diarized_from_workspace(&cues, &metadata).unwrap();
+        assert_eq!(restored.speaker_labels[0].as_str(), "Host");
+        assert_eq!(restored.speaker_labels[1].as_str(), "Guest");
+        assert_eq!(restored.segments[0].text, "Edited first");
+        assert_eq!(restored.segments[0].start_ms, 200);
+        assert_eq!(restored.segments[1].speaker_index, Some(1));
+    }
+
+    #[test]
+    fn saving_without_decoding_linked_media_keeps_its_relative_path() {
+        let root = tempfile::tempdir().unwrap();
+        let project_dir = root.path().join("project");
+        let media_dir = root.path().join("media");
+        std::fs::create_dir(&project_dir).unwrap();
+        std::fs::create_dir(&media_dir).unwrap();
+        let audio = media_dir.join("interview.wav");
+        std::fs::write(&audio, b"audio fixture").unwrap();
+        let project = project_dir.join("session.json");
+        let cues = crate::parse("1\n00:00:00,100 --> 00:00:01,000\nHello").unwrap();
+
+        save_project(&project, &cues, Some(&audio), -50, None).unwrap();
+
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(project).unwrap()).unwrap();
+        assert_eq!(saved["schema_version"], 3);
+        assert_eq!(saved["audio_path"], "../media/interview.wav");
+        assert_eq!(saved["transcript_offset_ms"], -50);
+    }
 }
