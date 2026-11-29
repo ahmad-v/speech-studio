@@ -927,7 +927,10 @@ mod tests {
         let restored = decode_workspace_project(&bytes, true).unwrap();
         assert_eq!(restored.segments, cues);
         assert_eq!(restored.transcript_offset_ms, 25);
-        assert_eq!(restored.audio_path, Some(PathBuf::from("../media/interview.wav")));
+        assert_eq!(
+            restored.audio_path,
+            Some(PathBuf::from("../media/interview.wav"))
+        );
         assert_eq!(restored.speaker_metadata, Some(metadata));
 
         let mut tampered = value;

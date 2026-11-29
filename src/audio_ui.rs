@@ -604,7 +604,8 @@ impl State {
                             Err(error) => {
                                 self.diarized = None;
                                 self.speaker_metadata = None;
-                                self.notice = format!("Diarization result was not retained: {error}");
+                                self.notice =
+                                    format!("Diarization result was not retained: {error}");
                             }
                         }
                     }
@@ -839,15 +840,19 @@ impl State {
             }
             Message::ProjectSavePath(Some(path)) => {
                 #[cfg(feature = "tts")]
-                let current_speaker_metadata: Result<Option<WorkspaceSpeakerMetadata>, String> =
-                    self
-                        .diarized
-                        .as_ref()
-                        .map(|document| workspace_speaker_metadata(document, self.cues.cues()))
-                        .transpose();
+                let current_speaker_metadata: Result<
+                    Option<WorkspaceSpeakerMetadata>,
+                    String,
+                > = self
+                    .diarized
+                    .as_ref()
+                    .map(|document| workspace_speaker_metadata(document, self.cues.cues()))
+                    .transpose();
                 #[cfg(not(feature = "tts"))]
-                let current_speaker_metadata: Result<Option<WorkspaceSpeakerMetadata>, String> =
-                    Ok(self.speaker_metadata.clone());
+                let current_speaker_metadata: Result<
+                    Option<WorkspaceSpeakerMetadata>,
+                    String,
+                > = Ok(self.speaker_metadata.clone());
                 let current_speaker_metadata = match current_speaker_metadata {
                     Ok(metadata) => metadata,
                     Err(error) => {
@@ -1727,7 +1732,10 @@ fn workspace_speaker_metadata(
     cues: &[Segment],
 ) -> Result<WorkspaceSpeakerMetadata, String> {
     if document.segments.len() != cues.len() {
-        return Err("Speaker assignments no longer align with the current transcript; rerun diarization".into());
+        return Err(
+            "Speaker assignments no longer align with the current transcript; rerun diarization"
+                .into(),
+        );
     }
     let mut aligned = document.clone();
     for (speaker_cue, cue) in aligned.segments.iter_mut().zip(cues) {
