@@ -89,6 +89,7 @@ jobs:
         run: |
           rustup show active-toolchain
           cargo fmt --all -- --check
+          python3 -m py_compile packaging/appimage/prepare_tools.py
           python3 -m unittest discover -s packaging -p 'test_*.py' -v
           python3 -m unittest discover -s benchmarks -p 'test_*.py' -v
           cargo check --locked --all-targets
