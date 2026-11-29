@@ -1,0 +1,27 @@
+import json
+import unittest
+from pathlib import Path
+
+
+class RecordedAsrEvaluationTests(unittest.TestCase):
+    def test_result_matches_the_pinned_fixture_and_model(self):
+        root = Path(__file__).parent
+        result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
+        fixture = json.loads((root / "fixtures/jfk-inaugural-first-141s.json").read_text())
+        self.assertEqual(result["fixture"]["audio_sha256"], fixture["audio_sha256"])
+        self.assertEqual(result["model"]["id"], "whisper-tiny-en")
+        self.assertEqual(result["model"]["sha256"], "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f")
+        self.assertEqual(result["workflow"]["run_id"], 46259404165)
+
+    def test_result_does_not_overstate_single_fixture_accuracy(self):
+        root = Path(__file__).parent
+        result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())
+        self.assertEqual(result["scores"]["word_errors"], 8)
+        self.assertEqual(result["scores"]["reference_words"], 230)
+        self.assertAlmostEqual(result["scores"]["wer"], 8 / 230)
+        self.assertIn("multilingual accuracy", result["not_measured"])
+        self.assertTrue(any("One English recording" in item for item in result["limitations"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

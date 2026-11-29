@@ -22,3 +22,7 @@ python3 benchmarks/evaluate_asr_reference.py \
   benchmarks/fixtures/jfk-inaugural-first-141s.wav \
   dist/asr-reference/metrics.json
 ```
+
+## Recorded reproducibility result
+
+The first pinned model inference against the documented 141-second public-domain JFK fixture is recorded in [`results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json`](results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json), from [hosted run 46259404165](https://github.com/ahmad-v/speech-studio/actions/runs/46259404165). On `ubuntu-24.04` x86_64, release CPU inference with two threads measured WER 0.0348 (8/230 words), CER 0.0173 (18/1039 non-space characters), 5.50 seconds, 0.039 real-time factor, and 400,328 KiB peak child RSS. The trace check found no IPv4/IPv6 socket events during inference. This is a single English reproducibility point; it does not establish multilingual, timestamp, noise-robustness or device performance.
