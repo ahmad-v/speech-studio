@@ -2,17 +2,100 @@
 """Build and smoke-test an unsigned portable development bundle."""
 import argparse
 import hashlib
+import json
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import zipfile
+import wave
 from pathlib import Path
 
 from dependency_notices import collect
 from package import CFG, R, TARGETS, check_binary, payload, validate_host
 from tts_model_pack import MANIFEST as TTS_MANIFEST, verify_pack_directory
 from whisper_model_pack import DEFAULT_MODEL, MANIFESTS, load_manifest, stage_model
+
+
+def verify_tts_portable_pack(command, cwd):
+    verified = subprocess.run(
+        [command, "--cli", "verify-tts-pack", "", "", ""],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=60,
+    )
+    if "Verified" not in verified.stdout:
+        raise SystemExit("Packaged TTS model did not pass application SHA-256 verification")
+
+    cases = (
+        ("Jasper", 0.75, "Dr. Ada measured 3.14 volts at 10:30."),
+        ("Bella", 1.0, "Café is ready! Résumé, naïve, and déjà vu."),
+        ("Bruno", 1.5, "The total is 42, then 2026, and finally 0.75."),
+        ("Luna", 0.75, "Please wait... then continue; carefully."),
+        ("Hugo", 1.0, "A.C. testing uses 120 volts at 60 Hz."),
+        ("Rosie", 1.5, "Unicode test: Grüße, mañana, and Ελληνικά."),
+        ("Leo", 0.75, "One, two, three: 1, 2, 3."),
+        ("Kiki", 1.0, "Punctuation?! Numbers: $19.99, 3/4, and 21st."),
+    )
+    results = []
+    with tempfile.TemporaryDirectory(prefix="speech-tts-voices-") as directory:
+        output_root = Path(directory)
+        for voice, speed, text in cases:
+            output = output_root / f"{voice.lower()}.wav"
+            request = json.dumps({"text": text, "voice": voice, "speed": speed}, ensure_ascii=False)
+            started = time.perf_counter()
+            process = subprocess.run(
+                [command, "--cli", "synthesize-speech", "", output, request],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+                timeout=180,
+            )
+            wall_seconds = time.perf_counter() - started
+            if not output.is_file() or output.stat().st_size <= 44:
+                raise SystemExit(f"Packaged TTS {voice} case wrote no audio: {process.stderr}")
+            maximum_wav_bytes = 44 + (180 * 24_000 * 2)
+            if output.stat().st_size > maximum_wav_bytes:
+                raise SystemExit(f"Packaged TTS {voice} case exceeded the 180-second WAV bound")
+            with wave.open(str(output), "rb") as sample:
+                if (sample.getnchannels(), sample.getsampwidth(), sample.getframerate()) != (1, 2, 24000):
+                    raise SystemExit(f"Packaged TTS {voice} case returned an unexpected WAV format")
+                duration_seconds = sample.getnframes() / sample.getframerate()
+                if not 0 < duration_seconds <= 180:
+                    raise SystemExit(f"Packaged TTS {voice} case returned an invalid duration")
+            results.append({
+                "voice": voice,
+                "speed": speed,
+                "input_utf8_bytes": len(text.encode("utf-8")),
+                "wall_seconds": wall_seconds,
+                "audio_duration_seconds": duration_seconds,
+                "real_time_factor": wall_seconds / duration_seconds,
+                "wav_bytes": output.stat().st_size,
+            })
+            if voice == "Jasper":
+                with output.open("rb") as audio_file:
+                    digest_before = hashlib.file_digest(audio_file, "sha256").hexdigest()
+                duplicate = subprocess.run(
+                    [command, "--cli", "synthesize-speech", "", output, request],
+                    cwd=cwd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    check=False,
+                    timeout=30,
+                )
+                with output.open("rb") as audio_file:
+                    digest_after = hashlib.file_digest(audio_file, "sha256").hexdigest()
+                if duplicate.returncode == 0 or digest_after != digest_before:
+                    raise SystemExit("TTS output collision did not preserve the existing WAV")
+    print(json.dumps({"tts_model_pack": TTS_MANIFEST["id"], "voices": results,
+                      "existing_output_preservation": "passed"}, ensure_ascii=False))
 
 
 def main():
@@ -138,41 +221,7 @@ def main():
         if help_tts != bool(args.tts_pack):
             raise SystemExit("TTS-enabled binary and private speech pack must be supplied together")
         if args.tts_pack:
-            verified = subprocess.run(
-                [command, "--cli", "verify-tts-pack", "", "", ""],
-                cwd=command.parent,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=True,
-                timeout=60,
-            )
-            if "Verified" not in verified.stdout:
-                raise SystemExit("Packaged TTS model did not pass application SHA-256 verification")
-            with tempfile.TemporaryDirectory(prefix="speech-tts-smoke-") as directory:
-                output = Path(directory) / "offline-smoke.wav"
-                result = subprocess.run(
-                    [
-                        command,
-                        "--cli",
-                        "synthesize-speech",
-                        "",
-                        output,
-                        '{"text":"Offline speech synthesis smoke test.","voice":"Jasper","speed":1.0}',
-                    ],
-                    cwd=command.parent,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    check=True,
-                    timeout=180,
-                )
-                if not output.is_file() or output.stat().st_size <= 44:
-                    raise SystemExit(f"Packaged TTS smoke test wrote no audio: {result.stderr}")
-                import wave
-                with wave.open(str(output), "rb") as sample:
-                    if (sample.getnchannels(), sample.getsampwidth(), sample.getframerate()) != (1, 2, 24000):
-                        raise SystemExit("Packaged TTS smoke test returned an unexpected WAV format")
+            verify_tts_portable_pack(command, command.parent)
         if args.whisper_model:
             installed = extracted / name / "engines" / manifest["id"] / manifest["file"]
             with installed.open("rb") as model:
