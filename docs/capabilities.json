@@ -419,21 +419,21 @@
       "description": "Verify application-relative pyannote and 3D-Speaker model assets and notices against pinned sizes and SHA-256 hashes",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Model pack assembly and packaging safety tests passed; this session adds operation and native workspace integration. Hosted compile, installed-pack inference and reference quality checks pending."
+      "fixture_status": "Packaging safety tests and exact-head Check, Integration and five-target native compilation passed; Linux x64 installed-pack offline inference smoke passed in run 46192683538. Reference-corpus DER and quality measurements remain pending."
     },
     {
       "operation": "diarize-speakers",
       "description": "Run bounded offline sherpa-onnx speaker diarization on mono 16 kHz PCM16 WAV, up to ten minutes, and emit recording-local speaker turns",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Engine and model adapters are present; actual installed-pack inference and reference corpus DER measurements pending."
+      "fixture_status": "Linux x64 offline installed-pack inference passed in run 46192683538. Reference-corpus diarization error rate and quality measurements remain pending."
     },
     {
       "operation": "diarize-transcript",
       "description": "Map detected speaker turns to transcript cues by maximum overlap and write a versioned speaker-labeled JSON document",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Cue overlap, deterministic ties, unlabeled gaps, serialization, manual renaming and reassignment are unit-tested; native hosted compilation pending."
+      "fixture_status": "Cue overlap, deterministic ties, unlabeled gaps, serialization, manual renaming and reassignment are unit-tested; Check, Integration and all five native compilation targets passed in run 46192683500. Linux x64 installed model inference smoke passed in run 46192683538."
     },
     {
       "operation": "edit-diarized-transcript",
