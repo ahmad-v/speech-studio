@@ -27,3 +27,19 @@ The repeat run scored 8 word errors / 230 reference words (WER 0.03478) and 18 c
 This is one reproducibility sample of a single English speaker, not a representative accuracy benchmark. Its transcript comes from the associated archival speech text; no independently aligned word boundaries exist. Multilingual accuracy, timestamp accuracy, noise/silence robustness, other architectures and physical audio-device behavior remain unmeasured. The actual scores and varied runtime measurements are preserved in the three result JSON files; metric implementation tests are separate from inference accuracy.
 
 A third repeat, [workflow 46274040056](https://github.com/ahmad-v/speech-studio/actions/runs/46274040056), used the same model and audio hashes and independently reproduced WER 8/230 (3.4783%) and CER 18/1,039 (1.7324%). Linux x64 CPU inference took 9.5479 seconds (0.06772 real-time factor), with 400,076 KiB peak child RSS and no observed IPv4/IPv6 network calls. Its full provenance and exact configuration are in [`benchmarks/results/asr-whisper-tiny-en-jfk-141s-2026-11-29-run46274040056.json`](../benchmarks/results/asr-whisper-tiny-en-jfk-141s-2026-11-29-run46274040056.json). This remains a repeat of the same English recording and does not add multilingual, timestamp or noise-robustness evidence.
+
+
+## Multilingual ASR pilot
+
+The pinned [FLEURS development sample evaluation](https://github.com/ahmad-v/speech-studio/actions/runs/46288532700) completed on 2026-11-29. The [pilot result record](../benchmarks/results/asr-whisper-tiny-multilingual-fleurs-dev-pilot-2026-11-29-run46288532700.json) preserves model and corpus revisions, hashes, normalization rules, and per-language aggregate metrics. The complete per-sample references, hypotheses, normalized-audio hashes, and source-member hashes are in [workflow artifact 15321520916](https://github.com/ahmad-v/speech-studio/actions/runs/46288532700/artifacts/15321520916), retained for 30 days.
+
+The model was Whisper Tiny multilingual, source revision `5359861c739e955e79d9a303bcbc70fb988958b1`, SHA-256 `be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21`. FLEURS was pinned at `70bb2e84b976b7e960aa89f1c648e09c59f894dd` (CC BY 4.0). Three deterministic first-valid records were evaluated for each locale. Selected WAVs were validated and normalized to 16 kHz mono PCM16; float32 samples were clamped, rounded, and saturated as detailed in the machine-readable record. Scoring applied NFC, Unicode case-folding and alphanumeric tokenization; CER excluded spaces and punctuation.
+
+| Locale | Samples | WER | CER | RTF | Max sampled RSS |
+|---|---:|---:|---:|---:|---:|
+| German (`de_de`) | 3 | 11.2676% (8/71) | 4.4084% (19/431) | 0.1817 | 296,564 KiB |
+| Latin American Spanish (`es_419`) | 3 | 8.6022% (8/93) | 2.2727% (12/528) | 0.1203 | 297,052 KiB |
+| French (`fr_fr`) | 3 | 41.0714% (23/56) | 14.6245% (37/253) | 0.2473 | 296,548 KiB |
+| Italian (`it_it`) | 3 | 35.2941% (30/85) | 13.8249% (60/434) | 0.1355 | 296,948 KiB |
+
+This is a small controlled read-speech pilot. It does not establish broad per-language accuracy; it provides no independent speaker-diversity evidence, and language identification, timestamp accuracy, noise robustness, silence behavior, and physical audio-device behavior remain unmeasured. Inference was offline; the run traced network syscalls and observed no IPv4/IPv6 operations.
