@@ -289,6 +289,7 @@ def _prepare_in_directory(out_dir: Path, manifest: dict) -> dict:
               "dataset_revision": manifest["dataset_revision"], "split": manifest["split"],
               "license": manifest["license"], "license_source": manifest["license_source"],
               "citation": manifest["citation"], "selection": manifest["sample_selection"],
+              "audio_normalization": manifest["audio_normalization"],
               "limits": limits, "pinned_assets": pinned_assets, "samples": all_samples}
     (out_dir / "prepared-reference-manifest.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
