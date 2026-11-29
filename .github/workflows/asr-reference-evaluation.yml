@@ -53,8 +53,7 @@ jobs:
 
       - name: Verify portable ggml CPU backend was used
         run: |
-          shopt -s nullglob
-          caches=(target/release/build/whisper-rs-sys-*/out/build/CMakeCache.txt)
+          mapfile -t caches < <(find target/release/build -type f -name CMakeCache.txt -path '*whisper-rs-sys*')
           if ((${#caches[@]} == 0)); then
             echo "Whisper CMakeCache.txt was not found; portable kernel selection cannot be verified." >&2
             exit 1
