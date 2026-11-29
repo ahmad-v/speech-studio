@@ -4,6 +4,18 @@ from pathlib import Path
 
 
 class RecordedAsrEvaluationTests(unittest.TestCase):
+    def test_reference_workflow_uses_and_verifies_portable_whisper_kernels(self):
+        workflow = (Path(__file__).parents[1] / ".github/workflows/asr-reference-evaluation.yml").read_text()
+        configure = workflow.index("Configure portable Whisper CPU kernels")
+        build = workflow.index("Build CPU-only ASR CLI")
+        verify = workflow.index("Verify portable ggml CPU backend was used")
+        inference = workflow.index("Measure WER, CER, wall time, memory and offline network calls")
+        self.assertLess(configure, build)
+        self.assertLess(build, verify)
+        self.assertLess(verify, inference)
+        self.assertIn("CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake", workflow)
+        self.assertIn("GGML_NATIVE:BOOL=OFF", workflow)
+
     def test_result_matches_the_pinned_fixture_and_model(self):
         root = Path(__file__).parent
         result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29.json").read_text())

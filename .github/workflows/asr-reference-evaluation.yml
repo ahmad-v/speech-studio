@@ -25,6 +25,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake libclang-dev strace
 
+      - name: Configure portable Whisper CPU kernels
+        run: |
+          echo "CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" >> "$GITHUB_ENV"
+
       - name: Cache locked ASR compilation
         uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
@@ -46,6 +50,20 @@ jobs:
           CARGO_BUILD_JOBS: 2
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: cargo build --locked --release --no-default-features --features asr -j 2
+
+      - name: Verify portable ggml CPU backend was used
+        run: |
+          shopt -s nullglob
+          caches=(target/release/build/whisper-rs-sys-*/out/build/CMakeCache.txt)
+          if ((${#caches[@]} == 0)); then
+            echo "Whisper CMakeCache.txt was not found; portable kernel selection cannot be verified." >&2
+            exit 1
+          fi
+          for cache in "${caches[@]}"; do
+            grep -Eq '^GGML_NATIVE:BOOL=OFF$' "$cache"
+            grep -Fq "CMAKE_TOOLCHAIN_FILE:FILEPATH=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" "$cache"
+            echo "Verified portable ggml CPU backend in $cache"
+          done
 
       - name: Install the verified model into an isolated benchmark directory
         run: |
