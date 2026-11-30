@@ -68,7 +68,12 @@ def validate_diarization_pack(pack: Path) -> None:
             raise ValueError(f"diarization asset hash mismatch: {name}")
 
 
-def build(app_root: Path, worker: Path, include_diarization: bool = False) -> Path:
+def build(
+    app_root: Path,
+    worker: Path,
+    include_diarization: bool = False,
+    include_tts: bool = True,
+) -> Path:
     app_root = app_root.resolve(strict=True)
     worker = Path(worker)
     if worker.is_symlink():
@@ -82,14 +87,18 @@ def build(app_root: Path, worker: Path, include_diarization: bool = False) -> Pa
         raise ValueError("worker must be a regular executable file")
     if os.name != "nt" and not worker.stat().st_mode & 0o111:
         raise ValueError("worker is not executable")
-    capabilities = [{
-        "format": "Kitten TTS request JSON / WAV",
-        "direction": "text-to-audio",
-        "operation": "offline English synthesis",
-        "engine": "sherpa-onnx 2.0.3",
-        "limitations": "One request per process; English Kitten Nano voices only",
-        "fixture": "packaging/tts-model/manifest.json",
-    }]
+    if not include_tts and not include_diarization:
+        raise ValueError("worker manifest must advertise at least one installed capability")
+    capabilities = []
+    if include_tts:
+        capabilities.append({
+            "format": "Kitten TTS request JSON / WAV",
+            "direction": "text-to-audio",
+            "operation": "offline English synthesis",
+            "engine": "sherpa-onnx 2.0.3",
+            "limitations": "One request per process; English Kitten Nano voices only",
+            "fixture": "packaging/tts-model/manifest.json",
+        })
     if include_diarization:
         pack = app_root / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
         if pack.is_symlink() or not pack.is_dir():
@@ -137,9 +146,15 @@ def main() -> None:
     parser.add_argument("app_root", type=Path)
     parser.add_argument("worker", type=Path)
     parser.add_argument("--include-diarization", action="store_true")
+    parser.add_argument("--diarization-only", action="store_true")
     args = parser.parse_args()
     try:
-        path = build(args.app_root, args.worker, args.include_diarization)
+        path = build(
+            args.app_root,
+            args.worker,
+            include_diarization=args.include_diarization,
+            include_tts=not args.diarization_only,
+        )
     except (OSError, ValueError) as error:
         parser.error(str(error))
     print(path)

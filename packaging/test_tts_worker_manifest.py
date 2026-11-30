@@ -47,6 +47,23 @@ class WorkerManifestTests(unittest.TestCase):
             record = json.loads(module.build(app, worker, include_diarization=True).read_text())
             self.assertEqual(len(record["engines"][0]["capabilities"]), 2)
 
+    def test_diarization_only_manifest_does_not_advertise_missing_tts_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            worker = app / "worker"
+            worker.write_bytes(b"worker fixture")
+            worker.chmod(0o755)
+            pack = app / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
+            pack.mkdir(parents=True)
+            self._write_valid_diarization_pack(pack)
+            record = json.loads(
+                module.build(app, worker, include_diarization=True, include_tts=False).read_text()
+            )
+            capabilities = record["engines"][0]["capabilities"]
+            self.assertEqual(len(capabilities), 1)
+            self.assertEqual(capabilities[0]["operation"], "offline speaker diarization")
+
     def test_diarization_capability_rejects_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp) / "app"
