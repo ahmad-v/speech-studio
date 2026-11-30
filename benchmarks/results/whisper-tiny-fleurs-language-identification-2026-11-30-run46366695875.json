@@ -1,0 +1,1732 @@
+{
+  "schema_version": 1,
+  "evaluation": "whisper_native_language_identification_on_pinned_fleurs_dev",
+  "engine": "whisper-rs 0.14.4 / whisper.cpp native CPU WhisperState::pcm_to_mel + lang_detect",
+  "transcription_ran": false,
+  "model": {
+    "id": "whisper-tiny-multilingual",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+    "license": "MIT",
+    "language_coverage": "The upstream Tiny model is multilingual and supports language identification; Speech Studio has not independently validated its per-language quality."
+  },
+  "installed_model_sha256_verified": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+  "dataset": {
+    "id": "google/fleurs",
+    "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "split": "dev",
+    "license": "CC-BY-4.0",
+    "license_source": "https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "citation": "Conneau, Alexis, et al. FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech. arXiv:2205.12446, 2022. https://arxiv.org/abs/2205.12446",
+    "selection": "For each locale, select the first 20 valid records in the pinned dev.tsv row order. The TSV schema documents an id field for the audio sample but does not identify individual speakers. Selection is deterministic and does not claim speaker diversity; the rule was fixed before model inference.",
+    "audio_normalization": "Selected RIFF/WAVE members are validated and normalized to 16 kHz mono signed PCM16. PCM16 payloads are retained; IEEE float32 samples are clamped to [-1, 1], rounded to nearest integer after multiplication by 32768, and saturated to signed 16-bit range. Both source-member and normalized-audio byte counts and SHA-256 hashes are recorded.",
+    "pinned_assets": [
+      {
+        "locale": "de_de",
+        "transcript_tsv": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/de_de/dev.tsv?download=true",
+          "bytes": 221691,
+          "sha256": "055b6ddecc9ad493d9ead86babe3ebe225148dd3c174fa6f95cb83a4f9586e18"
+        },
+        "audio_archive": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/de_de/audio/dev.tar.gz?download=true",
+          "bytes": 227694463,
+          "sha256": "72cac13bbddbddf674d8102a9e7b90a3b1db5d777ed92e88eccc5ae69cb8fc9d"
+        }
+      },
+      {
+        "locale": "fr_fr",
+        "transcript_tsv": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/fr_fr/dev.tsv?download=true",
+          "bytes": 180518,
+          "sha256": "3e0b792358c1cb4a426fe1c18fc1571d5406b390d738a2ed1bfd3c8b9d28de44"
+        },
+        "audio_archive": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/fr_fr/audio/dev.tar.gz?download=true",
+          "bytes": 142638560,
+          "sha256": "f2f065dec3b02212e27151c51162d2213df55d0a8efc6b88e36992673ddf66e6"
+        }
+      },
+      {
+        "locale": "it_it",
+        "transcript_tsv": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/it_it/dev.tsv?download=true",
+          "bytes": 242066,
+          "sha256": "88c805acbbfee426f80164abdd5b696076d09188f6fe7a7c9a69a21c9e8349df"
+        },
+        "audio_archive": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/it_it/audio/dev.tar.gz?download=true",
+          "bytes": 288887332,
+          "sha256": "9ebd7a079958e9980b3f2d91766a968fbc4d60c615a775b064acfe5bd2bc4472"
+        }
+      },
+      {
+        "locale": "es_419",
+        "transcript_tsv": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/es_419/dev.tsv?download=true",
+          "bytes": 261638,
+          "sha256": "352b2a5f03f02fe752254fab737f76519963650f4630d2fb63957177aeec927f"
+        },
+        "audio_archive": {
+          "url": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/es_419/audio/dev.tar.gz?download=true",
+          "bytes": 255285841,
+          "sha256": "94f0f3d9fd89c0496385bf0991f2565410cc489a73dd18cafa0ee0177dc5c815"
+        }
+      }
+    ]
+  },
+  "runner": "GitHub-hosted ubuntu-24.04 x86_64; release CPU; two inference threads; model and fixture downloads occur before isolated evaluation",
+  "sample_count": 80,
+  "correct_count": 78,
+  "accuracy": 0.975,
+  "language_codes": [
+    "de",
+    "en",
+    "es",
+    "fr",
+    "it"
+  ],
+  "confusion_matrix": {
+    "de": {
+      "de": 18,
+      "en": 1,
+      "es": 0,
+      "fr": 1,
+      "it": 0
+    },
+    "es": {
+      "de": 0,
+      "en": 0,
+      "es": 20,
+      "fr": 0,
+      "it": 0
+    },
+    "fr": {
+      "de": 0,
+      "en": 0,
+      "es": 0,
+      "fr": 20,
+      "it": 0
+    },
+    "it": {
+      "de": 0,
+      "en": 0,
+      "es": 0,
+      "fr": 0,
+      "it": 20
+    }
+  },
+  "languages": {
+    "de_de": {
+      "language": "German",
+      "expected_language_code": "de",
+      "sample_count": 20,
+      "correct_count": 18,
+      "accuracy": 0.9,
+      "mean_top_language_score": 0.9207411944866181,
+      "inference_wall_seconds": 20.821303007999973,
+      "mean_wall_seconds_per_utterance": 1.0410651503999986,
+      "real_time_factor": 0.09103402854144794,
+      "maximum_sampled_process_rss_kib": 295060,
+      "confusion": {
+        "de": 18,
+        "en": 1,
+        "es": 0,
+        "fr": 1,
+        "it": 0
+      }
+    },
+    "es_419": {
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "sample_count": 20,
+      "correct_count": 20,
+      "accuracy": 1.0,
+      "mean_top_language_score": 0.988460686802864,
+      "inference_wall_seconds": 21.21355421499993,
+      "mean_wall_seconds_per_utterance": 1.0606777107499965,
+      "real_time_factor": 0.09026276153093324,
+      "maximum_sampled_process_rss_kib": 294632,
+      "confusion": {
+        "de": 0,
+        "en": 0,
+        "es": 20,
+        "fr": 0,
+        "it": 0
+      }
+    },
+    "fr_fr": {
+      "language": "French",
+      "expected_language_code": "fr",
+      "sample_count": 20,
+      "correct_count": 20,
+      "accuracy": 1.0,
+      "mean_top_language_score": 0.9841172009706497,
+      "inference_wall_seconds": 20.82958968899993,
+      "mean_wall_seconds_per_utterance": 1.0414794844499966,
+      "real_time_factor": 0.1112691756891022,
+      "maximum_sampled_process_rss_kib": 294704,
+      "confusion": {
+        "de": 0,
+        "en": 0,
+        "es": 0,
+        "fr": 20,
+        "it": 0
+      }
+    },
+    "it_it": {
+      "language": "Italian",
+      "expected_language_code": "it",
+      "sample_count": 20,
+      "correct_count": 20,
+      "accuracy": 1.0,
+      "mean_top_language_score": 0.9879160016775131,
+      "inference_wall_seconds": 21.15924325399999,
+      "mean_wall_seconds_per_utterance": 1.0579621626999995,
+      "real_time_factor": 0.06677789324622858,
+      "maximum_sampled_process_rss_kib": 295588,
+      "confusion": {
+        "de": 0,
+        "en": 0,
+        "es": 0,
+        "fr": 0,
+        "it": 20
+      }
+    }
+  },
+  "samples": [
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9904537200927734,
+      "dataset_record_id": "1616",
+      "source_archive_member": "dev/10271331673746997728.wav",
+      "source_audio_sha256": "731b1f2980e0361ffbfe4d1ab8c697c2414ea545bdd458c66f79def7d67f035c",
+      "normalized_audio_sha256": "2fdbd3c2d96742d75069de6d7273903b8eb5f18e26c3028e282f7f23f1689778",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 12.36,
+      "runtime": {
+        "wall_seconds": 1.0595029969999814,
+        "real_time_factor": 0.08572030720064575,
+        "sampled_peak_process_rss_kib": 294132,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9929865598678589,
+      "dataset_record_id": "1599",
+      "source_archive_member": "dev/11461255463172542185.wav",
+      "source_audio_sha256": "068e113477fac2a73aebe008f80b0c25d02e457ca9ebc86cc0e9dad16937277f",
+      "normalized_audio_sha256": "0830b1ca8ca2ec821e8a321f0389c07c94fd88c1325edb2442918ccbdf7b6a4f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 20.58,
+      "runtime": {
+        "wall_seconds": 1.0581779000000324,
+        "real_time_factor": 0.051417779397474855,
+        "sampled_peak_process_rss_kib": 294944,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9859898686408997,
+      "dataset_record_id": "1648",
+      "source_archive_member": "dev/11659975836487230624.wav",
+      "source_audio_sha256": "1992933338eef9a843a2f23323174e64f908f768eb74ff638bb0bafdd2bfb424",
+      "normalized_audio_sha256": "0905ad15bbdf00db21a2c120eb47f5579a3d68d5af653b4234d657d942499e1b",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 4.98,
+      "runtime": {
+        "wall_seconds": 1.0077249209999763,
+        "real_time_factor": 0.20235440180722414,
+        "sampled_peak_process_rss_kib": 291716,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9742302894592285,
+      "dataset_record_id": "1585",
+      "source_archive_member": "dev/12721272933411946980.wav",
+      "source_audio_sha256": "8c459576fcec158113c0cf8c1b3009a602dc693f5dc97eb7699d2e610d322f5c",
+      "normalized_audio_sha256": "238127aed307074dfcba9b4883207866444a064d20b4333d71df007c8d726b66",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 10.5,
+      "runtime": {
+        "wall_seconds": 1.058699880000006,
+        "real_time_factor": 0.10082856000000058,
+        "sampled_peak_process_rss_kib": 294152,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9222376942634583,
+      "dataset_record_id": "1554",
+      "source_archive_member": "dev/13222588926109612465.wav",
+      "source_audio_sha256": "fc322afdc98519832767ac43e6bd21a40132dba049d753b2b2a471fd315f6b80",
+      "normalized_audio_sha256": "2ac2850d1af653459460487e19706e46fec6df8adf96f48a44e554214d78e13d",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 3.84,
+      "runtime": {
+        "wall_seconds": 1.009107805000042,
+        "real_time_factor": 0.2627884908854276,
+        "sampled_peak_process_rss_kib": 291536,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9926584959030151,
+      "dataset_record_id": "1616",
+      "source_archive_member": "dev/13750556446747319059.wav",
+      "source_audio_sha256": "6509851e0b7357b64de36221a90f4954272f4e08e578f914bfdd2d6f9c81b04d",
+      "normalized_audio_sha256": "db1f7ebfb59ca0d34611e20a71644681ec09d6fb1fb399b42382b367a240cdb1",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 11.28,
+      "runtime": {
+        "wall_seconds": 1.0589396109999711,
+        "real_time_factor": 0.09387762508864993,
+        "sampled_peak_process_rss_kib": 294124,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9652008414268494,
+      "dataset_record_id": "1585",
+      "source_archive_member": "dev/13898887876143205589.wav",
+      "source_audio_sha256": "5e7f28ae48a02aa5327a191058c8461776904d3cca7c9420c41189710185ffce",
+      "normalized_audio_sha256": "c480977343ef1230372b6cb6b155010596d9437bf034627f36a451618e90bf54",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 16.32,
+      "runtime": {
+        "wall_seconds": 1.0588728440000068,
+        "real_time_factor": 0.06488191446078473,
+        "sampled_peak_process_rss_kib": 294408,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9975271224975586,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/15323796626761319044.wav",
+      "source_audio_sha256": "9d0b4ae55ca290f8405375ea8b5bdd9d952eca443ed45c7aa22b65a82c3d859c",
+      "normalized_audio_sha256": "9887f345dea69ed72af353b18fb22e4d829ebae5ed26bc965e63f8986165f289",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 10.68,
+      "runtime": {
+        "wall_seconds": 1.008391660999962,
+        "real_time_factor": 0.0944186948501837,
+        "sampled_peak_process_rss_kib": 294092,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.8972834944725037,
+      "dataset_record_id": "1587",
+      "source_archive_member": "dev/16740995870441239732.wav",
+      "source_audio_sha256": "83d143454c6a3af1e24b2a80885235c0e5be14f309fc9bc24542cb997a6f425a",
+      "normalized_audio_sha256": "e4d4eb6328d8c83e99a8ef819e75f46a56edc86bca6167b772730b4a517e5dda",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 8.46,
+      "runtime": {
+        "wall_seconds": 1.0581519209999897,
+        "real_time_factor": 0.12507705921985693,
+        "sampled_peak_process_rss_kib": 293820,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9964239001274109,
+      "dataset_record_id": "1599",
+      "source_archive_member": "dev/17193269426431743622.wav",
+      "source_audio_sha256": "8af7039ee6559dadf0df1d7eafdd292a91dd47e75a05a3d72470e226860d034d",
+      "normalized_audio_sha256": "839d5031202731a88cfd61f73aa08c85e9c4e2c62d6d4e6c8ddac3b25684d345",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 5.88,
+      "runtime": {
+        "wall_seconds": 1.0083885930000065,
+        "real_time_factor": 0.1714946586734705,
+        "sampled_peak_process_rss_kib": 291744,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9847363233566284,
+      "dataset_record_id": "1554",
+      "source_archive_member": "dev/2451196745503996684.wav",
+      "source_audio_sha256": "b5abdd80159472e069795487bf91bb36a024c447fa926e9c45c527c217ae273f",
+      "normalized_audio_sha256": "b78da3c70d21369daa0e78c526bf22df693d3587d7e17577a956267fc8ba4b6a",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 7.14,
+      "runtime": {
+        "wall_seconds": 1.0078174669999953,
+        "real_time_factor": 0.14115090574229627,
+        "sampled_peak_process_rss_kib": 291884,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9900359511375427,
+      "dataset_record_id": "1585",
+      "source_archive_member": "dev/314660965035361089.wav",
+      "source_audio_sha256": "7bcc13e76883a79a16899e0561d7bdb88ec107e7036fbe7f41de9b2e252a481b",
+      "normalized_audio_sha256": "fd6934a380d86bfc0f11e8cc2d96f2272fccd0a71a94a8318034415e3df4c729",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.6,
+      "runtime": {
+        "wall_seconds": 1.0588830940000094,
+        "real_time_factor": 0.11030032229166764,
+        "sampled_peak_process_rss_kib": 294000,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9476429224014282,
+      "dataset_record_id": "1648",
+      "source_archive_member": "dev/3811382880837025495.wav",
+      "source_audio_sha256": "e35c48afec8a34c6104cb5839f4270c27f930ab69318c4de7c94e64b1be39253",
+      "normalized_audio_sha256": "14dfba00629af057f230bbdeb4f4147d2bea86a839f5a2b137eb3d269f96632c",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 18.84,
+      "runtime": {
+        "wall_seconds": 1.059651561999999,
+        "real_time_factor": 0.05624477505307851,
+        "sampled_peak_process_rss_kib": 294720,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9888847470283508,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/4681637981934807169.wav",
+      "source_audio_sha256": "8f803f714d91bea98d54b4321fa89b44832236c626b35ee02a4095d48b43c0e6",
+      "normalized_audio_sha256": "7972a2dff769566663b514c37b6d1ef9a813cc5637a8bd495341013fd28b23bd",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 16.68,
+      "runtime": {
+        "wall_seconds": 1.0580089439999938,
+        "real_time_factor": 0.06342979280575503,
+        "sampled_peak_process_rss_kib": 294508,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "en",
+      "probability": 0.19112825393676758,
+      "dataset_record_id": "1554",
+      "source_archive_member": "dev/5805285304280538507.wav",
+      "source_audio_sha256": "2ec8a107eee01eeeeedfe7799d226b3e20d6fb6fd50729842a81cbb76dcde65d",
+      "normalized_audio_sha256": "9f207a7c0a3b84ab102fdcd63e5155fa7b6f39a2ab323d36b974974f4faa23fc",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 11.82,
+      "runtime": {
+        "wall_seconds": 1.0584687520000102,
+        "real_time_factor": 0.089548963790187,
+        "sampled_peak_process_rss_kib": 294272,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "fr",
+      "probability": 0.6467679738998413,
+      "dataset_record_id": "1587",
+      "source_archive_member": "dev/6380238142348373676.wav",
+      "source_audio_sha256": "6ef623355a32c04e93a2676ca11a59a0d08349752a9f18bcac0d534f973f0242",
+      "normalized_audio_sha256": "3814bcd2f825f323ebb6cbed564c8b9c1983909c8f5bf88dfa08dd83b60a446f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 18.36,
+      "runtime": {
+        "wall_seconds": 1.0586899060000405,
+        "real_time_factor": 0.05766284891067759,
+        "sampled_peak_process_rss_kib": 295060,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.96245938539505,
+      "dataset_record_id": "1587",
+      "source_archive_member": "dev/7146016300570749740.wav",
+      "source_audio_sha256": "87f1b0c46a415ce77d013c13edf71e3c53fd6de443325fdcd5beee3218940f24",
+      "normalized_audio_sha256": "fe4344f97104c7fb65436544eec2c45943c2eb708834c654c8c8e724cc3dcbf2",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 4.68,
+      "runtime": {
+        "wall_seconds": 1.0086744339999996,
+        "real_time_factor": 0.21552872521367514,
+        "sampled_peak_process_rss_kib": 291656,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9964727759361267,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/9398730551118591238.wav",
+      "source_audio_sha256": "836e872b1167a1de6056f13a20d32fbf2c46ebf4cca56de4135be92d738eab94",
+      "normalized_audio_sha256": "737e814b3bb96aae1ecb0e89a45846569b1ce72bcbc07fe8c8d2e2b23e758bf4",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 11.28,
+      "runtime": {
+        "wall_seconds": 1.0581667129999914,
+        "real_time_factor": 0.0938091057624106,
+        "sampled_peak_process_rss_kib": 294104,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.993906557559967,
+      "dataset_record_id": "1599",
+      "source_archive_member": "dev/9609447064783528948.wav",
+      "source_audio_sha256": "aa3de1ff843f41b5600a46d6f09658b9695ed56cd3805d9437f883923bd79f07",
+      "normalized_audio_sha256": "55cbc4799e0d675aef04f1db7b05cd53deaef8149249c181cf39e93154d4ca54",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 6.78,
+      "runtime": {
+        "wall_seconds": 1.0082322169999998,
+        "real_time_factor": 0.14870681666666663,
+        "sampled_peak_process_rss_kib": 291744,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "de_de",
+      "language": "German",
+      "expected_language_code": "de",
+      "predicted_language_code": "de",
+      "probability": 0.9977970123291016,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/9664053100174928472.wav",
+      "source_audio_sha256": "d8b1dfe8117d466bd883f1df48801a6796baf9b9977cffc82f8ef5043dc75ef0",
+      "normalized_audio_sha256": "bda3a17cbe980e2745ab538e83bc50e9344fca1b673e7fc6cc47e9c08c6741d0",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 18.66,
+      "runtime": {
+        "wall_seconds": 1.0587517859999593,
+        "real_time_factor": 0.05673910964630007,
+        "sampled_peak_process_rss_kib": 294908,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9905637502670288,
+      "dataset_record_id": "1581",
+      "source_archive_member": "dev/10587796381228744557.wav",
+      "source_audio_sha256": "b5b1b0ed62d805101ee69957e9a8a664e93128bf9e383b90b47e33d1bbe2e778",
+      "normalized_audio_sha256": "854b37d8ae91c6e91314769a321fb5e1a0e3305fa143cc8012d6033ba171a286",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 7.38,
+      "runtime": {
+        "wall_seconds": 1.0088249789999963,
+        "real_time_factor": 0.13669715162601576,
+        "sampled_peak_process_rss_kib": 291848,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.985654890537262,
+      "dataset_record_id": "1529",
+      "source_archive_member": "dev/11000058133089524989.wav",
+      "source_audio_sha256": "fa47c611a0b2bba6bdf43da84dd5ec3a452fa95ef902ac965aedd021713049db",
+      "normalized_audio_sha256": "30f4b834cfee009621e730b430002e8ba45e1446d569b6424fdeb164bb8de7d3",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 11.46,
+      "runtime": {
+        "wall_seconds": 1.0601446269999997,
+        "real_time_factor": 0.09250825715532282,
+        "sampled_peak_process_rss_kib": 294124,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.994159996509552,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/11562112963864972357.wav",
+      "source_audio_sha256": "b8a94f972078a9e4e49e3acb68b2803ceec4cee143932993f9065ec1064b7b26",
+      "normalized_audio_sha256": "974277bfcba338fb24f3b5e0541c14ee1081485234c8a5f32d7d9a7365f7467f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.04,
+      "runtime": {
+        "wall_seconds": 1.060530343000039,
+        "real_time_factor": 0.075536349216527,
+        "sampled_peak_process_rss_kib": 294300,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9847687482833862,
+      "dataset_record_id": "1536",
+      "source_archive_member": "dev/1284616974191518194.wav",
+      "source_audio_sha256": "0a47cd3b5ff6771eecc55e8f291709e00a02e84adc28351d1c8eef0ae47a1f9c",
+      "normalized_audio_sha256": "e87616af96276b607f7a7da88582e22edafbb32096c9365cde710cc9ce8cd30b",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 7.56,
+      "runtime": {
+        "wall_seconds": 1.0598949050000215,
+        "real_time_factor": 0.14019773875661662,
+        "sampled_peak_process_rss_kib": 291736,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9767401218414307,
+      "dataset_record_id": "1589",
+      "source_archive_member": "dev/1301309005206167790.wav",
+      "source_audio_sha256": "f66a13b25fd5ecd711e3770c7025a1851189497d54113865d3052da59d628b3f",
+      "normalized_audio_sha256": "23c04e58fc2ecf2bca1a68827d79f01e05ca1f69a1cfdd19c5cf85a016e62258",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 10.5,
+      "runtime": {
+        "wall_seconds": 1.058550700000012,
+        "real_time_factor": 0.10081435238095353,
+        "sampled_peak_process_rss_kib": 294052,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9926161170005798,
+      "dataset_record_id": "1646",
+      "source_archive_member": "dev/14203199903136889342.wav",
+      "source_audio_sha256": "e948c3af4ee7347a2d3d8a7b27ade62943cce4d046eafa705d25abdf9abca25e",
+      "normalized_audio_sha256": "599129646540b2c196ec37144db546448de97981ed9d9d19f068e3b136cfabb9",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 11.16,
+      "runtime": {
+        "wall_seconds": 1.0587428270000032,
+        "real_time_factor": 0.09486942894265261,
+        "sampled_peak_process_rss_kib": 294080,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9893723726272583,
+      "dataset_record_id": "1529",
+      "source_archive_member": "dev/14577168266742294147.wav",
+      "source_audio_sha256": "ea1ea378a2142595222554e7b230351f2cff4324cdf6e13bd63744ecc76e86da",
+      "normalized_audio_sha256": "4e37cb37aa53231d4095bfd0174fe52d262502885727dd1884ad50dd091a63db",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.78,
+      "runtime": {
+        "wall_seconds": 1.059094243000004,
+        "real_time_factor": 0.108291844887526,
+        "sampled_peak_process_rss_kib": 293924,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.979045033454895,
+      "dataset_record_id": "1536",
+      "source_archive_member": "dev/15365195302044965205.wav",
+      "source_audio_sha256": "cf8e7525b0ee2f0a7b5f18796812bfba704c433175295fae7c10ca3b212b3223",
+      "normalized_audio_sha256": "cda4492e5ec3768d4de8f5b749015c7230bbd214fad9e3afa32688ae6c242030",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 8.4,
+      "runtime": {
+        "wall_seconds": 1.059687844999985,
+        "real_time_factor": 0.12615331488095058,
+        "sampled_peak_process_rss_kib": 293816,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9770158529281616,
+      "dataset_record_id": "1607",
+      "source_archive_member": "dev/15486459632428455015.wav",
+      "source_audio_sha256": "214277bb7fe05a98303d1ff7949f4c6fe1eb5e179e684b610cc81314040fd5b8",
+      "normalized_audio_sha256": "c37eda42401a2d6ac24e06454742b60239730473d50c7fe6f0be5f59d2a1a6a9",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 6.3,
+      "runtime": {
+        "wall_seconds": 1.0086612789999663,
+        "real_time_factor": 0.16010496492062956,
+        "sampled_peak_process_rss_kib": 291820,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9513084292411804,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/16779044087085422178.wav",
+      "source_audio_sha256": "f95ffbb0fc64cf7146fa3718ad82892f31124c131b0798d739d8c468313e72e6",
+      "normalized_audio_sha256": "6445a80f098fd663ec883f205c7adad6bc354c4344834b629df0b32795ebecbd",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 5.76,
+      "runtime": {
+        "wall_seconds": 1.0598782430000142,
+        "real_time_factor": 0.1840066394097247,
+        "sampled_peak_process_rss_kib": 291824,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9955325126647949,
+      "dataset_record_id": "1536",
+      "source_archive_member": "dev/17216238308313579985.wav",
+      "source_audio_sha256": "e97b9c5967e3b2aeee442da80e7e704e503b28cdfc4f4fc73fd808697b19ba35",
+      "normalized_audio_sha256": "6dcbdd02a748ab1128df890691801aaf656d61788355df7cc2c74a3eac58a9c7",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 13.2,
+      "runtime": {
+        "wall_seconds": 1.0594946289999712,
+        "real_time_factor": 0.08026474462120994,
+        "sampled_peak_process_rss_kib": 294216,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9932141304016113,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/17440545257122711014.wav",
+      "source_audio_sha256": "69c9cc819f37a5ffc18993e8289eb1a13d7f6b096bc5dd36aa0771b51b77235f",
+      "normalized_audio_sha256": "b332945eb3af0fa89d1eedeb2c59ba00f4117cc70b5c2568311f6b33f1c3681f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 15.42,
+      "runtime": {
+        "wall_seconds": 1.0595621779999647,
+        "real_time_factor": 0.06871350051880445,
+        "sampled_peak_process_rss_kib": 294316,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9804712533950806,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/18066194175846028457.wav",
+      "source_audio_sha256": "f8f3eaddb9dfe45b09e01ef35559a69b5c1ad287bc61f7a4f8f2042398a92a7c",
+      "normalized_audio_sha256": "d106dcc581bfd5434b52dedeb9ef709099c77a25ec7a797004298c77cda0be97",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 6.36,
+      "runtime": {
+        "wall_seconds": 1.0074842419999754,
+        "real_time_factor": 0.15840947201257474,
+        "sampled_peak_process_rss_kib": 291860,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9927364587783813,
+      "dataset_record_id": "1589",
+      "source_archive_member": "dev/4256296694558982570.wav",
+      "source_audio_sha256": "deadbf6f589bfdded438a73830965706663d30999c2cca820747f10af9bac938",
+      "normalized_audio_sha256": "0bfb3023b3b5c7c551de035abceeeafb74855e3af66a7fa34c421dfe42734c8e",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 15.0,
+      "runtime": {
+        "wall_seconds": 1.058663115999991,
+        "real_time_factor": 0.07057754106666607,
+        "sampled_peak_process_rss_kib": 294704,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9878814220428467,
+      "dataset_record_id": "1581",
+      "source_archive_member": "dev/580324696948961796.wav",
+      "source_audio_sha256": "d9af9992d5644991513c0d514107a55032c60a1811a048be9c650132089f84ff",
+      "normalized_audio_sha256": "7c09c9e0d08e7c8ded1483972167117a53b486ca05bd0f54fa63f0d99a5376bd",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 5.22,
+      "runtime": {
+        "wall_seconds": 1.0079824669999766,
+        "real_time_factor": 0.19310008946359705,
+        "sampled_peak_process_rss_kib": 291708,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9841317534446716,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/6365057058132908699.wav",
+      "source_audio_sha256": "53fc1d2234027eed8125975ce46b7b0a3fb45139af93300694a30a0a3828c1bb",
+      "normalized_audio_sha256": "a1dbd60b59d4f5391b5ae8defaf30054ec8d89f8a5b9a74c6e40d8b6f692db23",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 5.4,
+      "runtime": {
+        "wall_seconds": 1.0088988229999813,
+        "real_time_factor": 0.1868331153703669,
+        "sampled_peak_process_rss_kib": 291684,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.987042248249054,
+      "dataset_record_id": "1581",
+      "source_archive_member": "dev/6822012988359222189.wav",
+      "source_audio_sha256": "d233ef7d626c0d139712d3979f1ad4919c029b4e6a3b52779be568e8c45230cd",
+      "normalized_audio_sha256": "2b07c743b7fcf87bc1583106e21f676d8ced4f8a8c6d45f04309b6b8940fe29e",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 5.82,
+      "runtime": {
+        "wall_seconds": 1.0084532710000076,
+        "real_time_factor": 0.17327375790378136,
+        "sampled_peak_process_rss_kib": 291584,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.973419725894928,
+      "dataset_record_id": "1607",
+      "source_archive_member": "dev/7710081235851472968.wav",
+      "source_audio_sha256": "c3af56706a3e1c40d0e58ff44e5c9136edc869eb1ea8a3f180b4b676a402b869",
+      "normalized_audio_sha256": "47b4699fa6ced235df73d97bc72a9abcb2a0f20521cd7ad3b9b4458d24549dae",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 4.98,
+      "runtime": {
+        "wall_seconds": 1.0077040280000347,
+        "real_time_factor": 0.20235020642570975,
+        "sampled_peak_process_rss_kib": 291632,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9939539432525635,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/9686539269233357470.wav",
+      "source_audio_sha256": "6d1b6325ff4a34001d7fa9b8f6fd18c4558a7ee207fbbfe92b878a344e695077",
+      "normalized_audio_sha256": "1d0df496a11769687a4ab9a38caa42407da40e2dbaab0142a58c49b8869aeb4e",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 13.68,
+      "runtime": {
+        "wall_seconds": 1.059117414999946,
+        "real_time_factor": 0.0774208636695867,
+        "sampled_peak_process_rss_kib": 294320,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "fr_fr",
+      "language": "French",
+      "expected_language_code": "fr",
+      "predicted_language_code": "fr",
+      "probability": 0.9727152585983276,
+      "dataset_record_id": "1589",
+      "source_archive_member": "dev/9932118623900859329.wav",
+      "source_audio_sha256": "ede5978521b07df0a60a5bc9716efa057669bb732822b98d9ebb7590f429153c",
+      "normalized_audio_sha256": "b44fdafe7a355c127362ece938968c9afef1708e7fa844623a7d1f320a844bc7",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.78,
+      "runtime": {
+        "wall_seconds": 1.0582195290000413,
+        "real_time_factor": 0.10820240582822509,
+        "sampled_peak_process_rss_kib": 293952,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9980362057685852,
+      "dataset_record_id": "1565",
+      "source_archive_member": "dev/10901090821029750626.wav",
+      "source_audio_sha256": "417d4c48868445b16e2320eb71b06b98c8dd0652bfa044601c722e213a2b5753",
+      "normalized_audio_sha256": "67e193156298e3ee5d1d29cf71f5dc74c02e01816e1b542d387710563f3d58bd",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 15.54,
+      "runtime": {
+        "wall_seconds": 1.058649547000016,
+        "real_time_factor": 0.0681241664736175,
+        "sampled_peak_process_rss_kib": 294496,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9951603412628174,
+      "dataset_record_id": "1586",
+      "source_archive_member": "dev/11267119471146068722.wav",
+      "source_audio_sha256": "9db21d16b096113bfd00fe09564cb5a6e617ae6dfd8ee222dc2f2ee7049f76bb",
+      "normalized_audio_sha256": "ac6c0f11e4d2c785d8741553c33da985f38985b45000e22ace7f83d1bceae837",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 13.5,
+      "runtime": {
+        "wall_seconds": 1.0598945080000135,
+        "real_time_factor": 0.07851070429629729,
+        "sampled_peak_process_rss_kib": 294288,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9842199683189392,
+      "dataset_record_id": "1520",
+      "source_archive_member": "dev/13742230354405226739.wav",
+      "source_audio_sha256": "ddeb2c3b98bcf64595185795670a5288cbf3b49249ceeb42b8fd50346b37258d",
+      "normalized_audio_sha256": "a6f3126c9870bc232e10392fd41912add943b1d0b945f3d039e2c02ea0d35b2a",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 16.5,
+      "runtime": {
+        "wall_seconds": 1.0592883630000074,
+        "real_time_factor": 0.06419929472727318,
+        "sampled_peak_process_rss_kib": 294500,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9829357862472534,
+      "dataset_record_id": "1646",
+      "source_archive_member": "dev/13765717376501920624.wav",
+      "source_audio_sha256": "33c1bf2a50e436f17d4881b9bc33c50b0dd937cab46668deb08edfb384d2f480",
+      "normalized_audio_sha256": "38992daf1309a42bf4ecff58ba1d2a194278f9e8a3849486c6e2f97c89b133e4",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 13.08,
+      "runtime": {
+        "wall_seconds": 1.0597428469999954,
+        "real_time_factor": 0.08102009533639108,
+        "sampled_peak_process_rss_kib": 294220,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9471084475517273,
+      "dataset_record_id": "1527",
+      "source_archive_member": "dev/13949867380394980392.wav",
+      "source_audio_sha256": "b043382eb7406b57ae559e9e91005105ed31f0e4b49efecfe8dd114e8f20db35",
+      "normalized_audio_sha256": "5c3bdecf24a0f0d93231f76fb677bf32d7e732be171ee75175f30ed46c297f89",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 19.2,
+      "runtime": {
+        "wall_seconds": 1.060509487000047,
+        "real_time_factor": 0.05523486911458579,
+        "sampled_peak_process_rss_kib": 294744,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9721453189849854,
+      "dataset_record_id": "1646",
+      "source_archive_member": "dev/15136533623089084661.wav",
+      "source_audio_sha256": "4f6284d6c283e1c2d456e0db72fe727f1f536a813493226f89d77912b846a185",
+      "normalized_audio_sha256": "e14270aba35d8a334f1c7cea8efb1ea11da9eb8fc3f21957cbd352c3df6e6aaa",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 15.18,
+      "runtime": {
+        "wall_seconds": 1.0614116240000158,
+        "real_time_factor": 0.06992171436100236,
+        "sampled_peak_process_rss_kib": 294512,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9854386448860168,
+      "dataset_record_id": "1646",
+      "source_archive_member": "dev/15647912872942752900.wav",
+      "source_audio_sha256": "db6399df6daeb50e141933cb6b6cfea63ab8503e8e2429859fbaf382017b9c23",
+      "normalized_audio_sha256": "5eb5e81719029afc84eaca15106d0c5cced7abf39f4a2bf97ad761b2cfeb222f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 12.24,
+      "runtime": {
+        "wall_seconds": 1.059950309000044,
+        "real_time_factor": 0.08659724746732385,
+        "sampled_peak_process_rss_kib": 294308,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9940734505653381,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/16473535414792526758.wav",
+      "source_audio_sha256": "548b966a719c642e4b60712320574198c58483a26757e3300e00c06e394fd8fb",
+      "normalized_audio_sha256": "0a195c6d852bb91662a5a7d468b696aa7974a76694b3ad0c648b34d82f7812c2",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 15.96,
+      "runtime": {
+        "wall_seconds": 1.060828052999966,
+        "real_time_factor": 0.06646792312029862,
+        "sampled_peak_process_rss_kib": 294540,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9992148876190186,
+      "dataset_record_id": "1536",
+      "source_archive_member": "dev/16548052100180286436.wav",
+      "source_audio_sha256": "40492b287cd7ee31e4a2272b036f881295a42877884a23d9464bdab5cc5702bd",
+      "normalized_audio_sha256": "1e4bcb1fdb1e2260c4597ba9cd9e303dcbd3fc09b71fce120eb34364499dc68f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.1,
+      "runtime": {
+        "wall_seconds": 1.0613500890000296,
+        "real_time_factor": 0.0752730559574489,
+        "sampled_peak_process_rss_kib": 294252,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9963940382003784,
+      "dataset_record_id": "1548",
+      "source_archive_member": "dev/2031253578440594513.wav",
+      "source_audio_sha256": "4375337673f5c5be69c976b3a8904854a189f73f91f7f6b33cfa22595555cb8d",
+      "normalized_audio_sha256": "205edeb0d6a09c0a04d0c567721502ec8f3419c8610a3dfd0fea1b67e05c01c3",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.72,
+      "runtime": {
+        "wall_seconds": 1.009297633000017,
+        "real_time_factor": 0.103837205041154,
+        "sampled_peak_process_rss_kib": 293856,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9955624938011169,
+      "dataset_record_id": "1565",
+      "source_archive_member": "dev/3332011711150345815.wav",
+      "source_audio_sha256": "5a81413b95ca281a65bf19a4e0d82637c6af8bad8422af72fdd383d75fae2d6c",
+      "normalized_audio_sha256": "ee1177bc6ff65f9bd7da12f4b609695f5038989c2e1ac8c0ec056ea2ca776f2f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 16.08,
+      "runtime": {
+        "wall_seconds": 1.0603309169999875,
+        "real_time_factor": 0.06594097742537236,
+        "sampled_peak_process_rss_kib": 294552,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9965531826019287,
+      "dataset_record_id": "1520",
+      "source_archive_member": "dev/5334588877957832525.wav",
+      "source_audio_sha256": "2736b48a958e97c4377ea19ab990179c09f0d3cfe564b2a1babcf1b51cbcf444",
+      "normalized_audio_sha256": "e0c0cb83249eeba7d75ecabd4a74907b4b2967bb0962a00660256a986699df3b",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 19.02,
+      "runtime": {
+        "wall_seconds": 1.0611072929999636,
+        "real_time_factor": 0.055789026971606925,
+        "sampled_peak_process_rss_kib": 294812,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9920539259910583,
+      "dataset_record_id": "1536",
+      "source_archive_member": "dev/5670794821419603034.wav",
+      "source_audio_sha256": "d6cde826f7dbc18c4ed46e5fd34efc65a7fe27c3be2256a7368b6fd37f6c0bc3",
+      "normalized_audio_sha256": "8136d53903e97d5c050797227b0976ff98b16f87972b64d2e8ee736499bd0d3e",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 12.24,
+      "runtime": {
+        "wall_seconds": 1.061383902999978,
+        "real_time_factor": 0.08671437116012892,
+        "sampled_peak_process_rss_kib": 294392,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9921589493751526,
+      "dataset_record_id": "1548",
+      "source_archive_member": "dev/6052581350654684564.wav",
+      "source_audio_sha256": "05fa58c780e288ee75623f336bbb236c9003209503f242f462aa15ec3ec6ba63",
+      "normalized_audio_sha256": "27c774883e99823d56a77bd0723dafba603fd34c7ce3d27479baaff5e8756ca1",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 10.74,
+      "runtime": {
+        "wall_seconds": 1.060964733999981,
+        "real_time_factor": 0.09878628808193492,
+        "sampled_peak_process_rss_kib": 294088,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9954584836959839,
+      "dataset_record_id": "1548",
+      "source_archive_member": "dev/6266685733884993258.wav",
+      "source_audio_sha256": "fadf2b6be447d305dea2a23f3183e846ad134cd1542c50d238dec98851dca11b",
+      "normalized_audio_sha256": "8789fd38744adc8e07c9ef41e8adcdf678b92d4d05ae42a28369b8fd3c30acba",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 8.1,
+      "runtime": {
+        "wall_seconds": 1.0616676629999802,
+        "real_time_factor": 0.1310700818518494,
+        "sampled_peak_process_rss_kib": 291984,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9581766724586487,
+      "dataset_record_id": "1532",
+      "source_archive_member": "dev/6666892807235403237.wav",
+      "source_audio_sha256": "194f67414475377ef1c0f516e9795163c4e44e52d09c1d90064d4c63cae14056",
+      "normalized_audio_sha256": "10ab36856bece3cc8d46634e41daaba7562f54c381e872fed7dcfe4fb2440e82",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 27.24,
+      "runtime": {
+        "wall_seconds": 1.0610153229999923,
+        "real_time_factor": 0.03895063593979414,
+        "sampled_peak_process_rss_kib": 295588,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9929843544960022,
+      "dataset_record_id": "1565",
+      "source_archive_member": "dev/7536870369319082866.wav",
+      "source_audio_sha256": "c0094d59eef40a687e8346fd94f73965d68f4b4f7cdb261af6ded403f1b99b35",
+      "normalized_audio_sha256": "1b4338835355bf053a63496893f552f266e3acaf9dee51a589a50aa88c95a7fc",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 17.4,
+      "runtime": {
+        "wall_seconds": 1.0617899310000212,
+        "real_time_factor": 0.06102240982758743,
+        "sampled_peak_process_rss_kib": 294744,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.991084098815918,
+      "dataset_record_id": "1520",
+      "source_archive_member": "dev/7749105951295915441.wav",
+      "source_audio_sha256": "13b196bcbac957b43f2f2c58af14d0e93f22661ab0cafc37824a86acf8310d7b",
+      "normalized_audio_sha256": "9a557f9da01df04dab6fadce4b5e65f75681ad48d20c896f5299e1133290297c",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 24.12,
+      "runtime": {
+        "wall_seconds": 1.0603333489999613,
+        "real_time_factor": 0.04396075244610122,
+        "sampled_peak_process_rss_kib": 295260,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.991304337978363,
+      "dataset_record_id": "1586",
+      "source_archive_member": "dev/7786386555089524005.wav",
+      "source_audio_sha256": "0171585393aff672201676364225588ab12c1df1e5dbaccc7a2c20d33c0c10c7",
+      "normalized_audio_sha256": "17c266686e75b3497f16fd0cd81a674425cfa4e034463b82f391ff5220b368a7",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 15.42,
+      "runtime": {
+        "wall_seconds": 1.0598016299999813,
+        "real_time_factor": 0.06872902918287817,
+        "sampled_peak_process_rss_kib": 294440,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "it_it",
+      "language": "Italian",
+      "expected_language_code": "it",
+      "predicted_language_code": "it",
+      "probability": 0.9982564449310303,
+      "dataset_record_id": "1583",
+      "source_archive_member": "dev/8498328943550010243.wav",
+      "source_audio_sha256": "802c6c30abbff5384c322f02f7c26d82c046d72f7692971e9a9dbdc8b6352a0d",
+      "normalized_audio_sha256": "667554db146cb0db21c9cfae57a2bf1746dd1d78f6ed6d9502fd16200ee550e7",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 21.48,
+      "runtime": {
+        "wall_seconds": 1.0599260509999908,
+        "real_time_factor": 0.049344788221601064,
+        "sampled_peak_process_rss_kib": 294980,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9940741062164307,
+      "dataset_record_id": "1570",
+      "source_archive_member": "dev/10922832216158917272.wav",
+      "source_audio_sha256": "1033f169d477c5040d75ad5ba07dacad65dd97e25b37ebb20a7e3d2c11875862",
+      "normalized_audio_sha256": "3b9dd5b0b28de91a60c19619666a8154ffec465a9a81fe89400aafbffc9fee1c",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 7.14,
+      "runtime": {
+        "wall_seconds": 1.0600131420000025,
+        "real_time_factor": 0.14846122436974826,
+        "sampled_peak_process_rss_kib": 291948,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.962544858455658,
+      "dataset_record_id": "1570",
+      "source_archive_member": "dev/12309249212943067327.wav",
+      "source_audio_sha256": "271375df67a5079e4cc9f5f5ae7c7d0bde8652cac58be5bf7dcee97a157ddc8e",
+      "normalized_audio_sha256": "723586bc1e07fd441401f34e64a5f43101e0eb91ddfc8f4b83a14d6fe14f4c43",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.54,
+      "runtime": {
+        "wall_seconds": 1.061505488000023,
+        "real_time_factor": 0.11126891907757055,
+        "sampled_peak_process_rss_kib": 293920,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9833353757858276,
+      "dataset_record_id": "1570",
+      "source_archive_member": "dev/12567461606544247708.wav",
+      "source_audio_sha256": "869cbddf9ca4096583e3b4c438a32d4004e5a2946cb26563beaf1231d0e096ac",
+      "normalized_audio_sha256": "03fad812b00acfb104945f03299dbf8d0c5e73fe1a27bc823cb8303e21a6e846",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.72,
+      "runtime": {
+        "wall_seconds": 1.0602470059999973,
+        "real_time_factor": 0.10907891008230425,
+        "sampled_peak_process_rss_kib": 293900,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9804434180259705,
+      "dataset_record_id": "1635",
+      "source_archive_member": "dev/12716912110208003007.wav",
+      "source_audio_sha256": "fec39ba3280aeeed031ec7fbb8521e3e72d63329d6576f0a1c3a98aa995b44d9",
+      "normalized_audio_sha256": "82cf9b802036dadd3d2f4387228d59f529b825f52279f6e7c0a3c38d4d7848fc",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 16.98,
+      "runtime": {
+        "wall_seconds": 1.060982182000032,
+        "real_time_factor": 0.06248422744405371,
+        "sampled_peak_process_rss_kib": 294632,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9850450754165649,
+      "dataset_record_id": "1633",
+      "source_archive_member": "dev/139282854823872998.wav",
+      "source_audio_sha256": "e1348514a2440801bfe3a5dc499e095a6b8e5161e8cf8333270aca271559d881",
+      "normalized_audio_sha256": "300df7e5f4b1a5af0ea6f8f3b9f3bb6408ea6485ebc2ec3b10288d0b08526bb8",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 10.2,
+      "runtime": {
+        "wall_seconds": 1.0603100920000088,
+        "real_time_factor": 0.10395196980392243,
+        "sampled_peak_process_rss_kib": 294000,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9907512068748474,
+      "dataset_record_id": "1565",
+      "source_archive_member": "dev/14602354604510834291.wav",
+      "source_audio_sha256": "0a1e1f9d07f5080d83d0b80c5531020ca605fef5032556b7581d5381246360e0",
+      "normalized_audio_sha256": "8d12383187787e54190192f332ccb24efc33bd5fa5c88697e894797985e6431c",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.52,
+      "runtime": {
+        "wall_seconds": 1.061402753999971,
+        "real_time_factor": 0.07309936322313851,
+        "sampled_peak_process_rss_kib": 294448,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9888293147087097,
+      "dataset_record_id": "1573",
+      "source_archive_member": "dev/15269603754875748715.wav",
+      "source_audio_sha256": "3f9316a82c9b36598d528c586698f10ef73e21f93a2624b08080c3ddf178a2c7",
+      "normalized_audio_sha256": "01752ec8d53555e78746374f41ef352a146a91228f93a4efe47b9906cf890d2a",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 13.98,
+      "runtime": {
+        "wall_seconds": 1.0604830479999805,
+        "real_time_factor": 0.0758571565092976,
+        "sampled_peak_process_rss_kib": 294172,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9839524030685425,
+      "dataset_record_id": "1569",
+      "source_archive_member": "dev/16958393874706389584.wav",
+      "source_audio_sha256": "ac557def22c524e9f83fec66d36b1f4a068a953c9f5a3a1b6ce46409cefdafe4",
+      "normalized_audio_sha256": "047883ff45f4f8bc66daf2eddfc808073fb8594fcdf945f3c51efb81b83e9fa4",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 11.16,
+      "runtime": {
+        "wall_seconds": 1.0605102439999996,
+        "real_time_factor": 0.09502779964157702,
+        "sampled_peak_process_rss_kib": 294180,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9928629398345947,
+      "dataset_record_id": "1573",
+      "source_archive_member": "dev/17294686688878458504.wav",
+      "source_audio_sha256": "8e8cef078a24f2f9feb5e4f49038d707065a52bc957c5840d8fdaf01bf9ea03c",
+      "normalized_audio_sha256": "3058c62dc3be844620ffa0aaa5558b77cdf3c38f963dcc17c45a3d10af3522a0",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.28,
+      "runtime": {
+        "wall_seconds": 1.0621669359999828,
+        "real_time_factor": 0.0743814380952369,
+        "sampled_peak_process_rss_kib": 294480,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9915704131126404,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/2662885021183687116.wav",
+      "source_audio_sha256": "e67d13b072f45566d2a929eabd1bb9c7f45d562f35d3ff8991bb3358622db6e0",
+      "normalized_audio_sha256": "b8fd7e3a87f238945a563980c254f7cdf25056df635ca46d995cce1cc5de8c9a",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 6.96,
+      "runtime": {
+        "wall_seconds": 1.061020223000014,
+        "real_time_factor": 0.15244543433908248,
+        "sampled_peak_process_rss_kib": 291816,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9924580454826355,
+      "dataset_record_id": "1562",
+      "source_archive_member": "dev/285611128637980752.wav",
+      "source_audio_sha256": "5dacbd1371d5269ba7e3671574c5f5a7625e6082274e427adf98bc72c1ec6e8e",
+      "normalized_audio_sha256": "e6ccee75d469e5a1ac47b307147ae31f3eeb22f71fe3ac053a004392f15c2ff6",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 12.48,
+      "runtime": {
+        "wall_seconds": 1.0613962999999558,
+        "real_time_factor": 0.0850477804487144,
+        "sampled_peak_process_rss_kib": 294252,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9923094511032104,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/3328037239752806429.wav",
+      "source_audio_sha256": "caea96647ccd8234074fa28a9314e4e9cc7293f8da7f78553e2b9925c4b96aa0",
+      "normalized_audio_sha256": "caac5205d54e177341ea62231fb534543dfa1eec049e8aee002e6ea7850dc8a9",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 7.32,
+      "runtime": {
+        "wall_seconds": 1.0595243689999734,
+        "real_time_factor": 0.14474376625682694,
+        "sampled_peak_process_rss_kib": 291840,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9895893931388855,
+      "dataset_record_id": "1635",
+      "source_archive_member": "dev/4151236193246321517.wav",
+      "source_audio_sha256": "bda655cdf7df44122867dbcb11a02e05202d0521d07bf6dcc49e76a3f09b7b6b",
+      "normalized_audio_sha256": "7f39b12eba9e381e3dd28c27b824722bef7de8da7cee4cde22c90aa817fb39b9",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.28,
+      "runtime": {
+        "wall_seconds": 1.0604755379999915,
+        "real_time_factor": 0.07426299285714226,
+        "sampled_peak_process_rss_kib": 294396,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9958171248435974,
+      "dataset_record_id": "1635",
+      "source_archive_member": "dev/6010961844709072189.wav",
+      "source_audio_sha256": "c633b9d953102e51db41e9f25ee4acb96aeda52048c440d331804114c2ed9b26",
+      "normalized_audio_sha256": "fc4c36bb4a048a1399286a269fcb6983699b9cd04c1976deb8bab514c24ac802",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 16.92,
+      "runtime": {
+        "wall_seconds": 1.0597941739999897,
+        "real_time_factor": 0.06263558947990482,
+        "sampled_peak_process_rss_kib": 294580,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.994992196559906,
+      "dataset_record_id": "1565",
+      "source_archive_member": "dev/6301772384907442579.wav",
+      "source_audio_sha256": "61e0723bdb65fbb093b4a9175ded22c11670179dd7c9643f2e88146f5ece99b7",
+      "normalized_audio_sha256": "2fac7f62e667a0bdc5cd887b321ae3584f183a23553be4888f1b9510cb16f52a",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.82,
+      "runtime": {
+        "wall_seconds": 1.060098331000006,
+        "real_time_factor": 0.07153160128205169,
+        "sampled_peak_process_rss_kib": 294608,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9939554929733276,
+      "dataset_record_id": "1562",
+      "source_archive_member": "dev/7617330369291194520.wav",
+      "source_audio_sha256": "c441ab688d54494aea82e305232ab742321ea00562c2f1c9128174a3c395ebda",
+      "normalized_audio_sha256": "15b90bb8863134b011dc75b59a9df90be98c67f351f40da1fd57c9971b06d561",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 8.64,
+      "runtime": {
+        "wall_seconds": 1.0600654159999863,
+        "real_time_factor": 0.12269275648147988,
+        "sampled_peak_process_rss_kib": 293784,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9878385663032532,
+      "dataset_record_id": "1551",
+      "source_archive_member": "dev/809628312584936889.wav",
+      "source_audio_sha256": "127544f49728c1fb0f88e25af352677f50392b8799a873931bedb276aa39bfa5",
+      "normalized_audio_sha256": "ba74f6606111df66e56844249d896d7afd360d87fad2e8564cf205c31371f04d",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 7.26,
+      "runtime": {
+        "wall_seconds": 1.0613039229999686,
+        "real_time_factor": 0.14618511336087722,
+        "sampled_peak_process_rss_kib": 291944,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9843612313270569,
+      "dataset_record_id": "1569",
+      "source_archive_member": "dev/9132359738133842351.wav",
+      "source_audio_sha256": "1c94de57bd7de541cb5a19128523f953a2e5df948a955713b71ab0c1402dacb6",
+      "normalized_audio_sha256": "7b9460c75250a1c2f16f6cd11b91123876ca1ea7361a1a2b8319c5d3e6fc86c4",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 9.66,
+      "runtime": {
+        "wall_seconds": 1.0611426549999692,
+        "real_time_factor": 0.1098491361283612,
+        "sampled_peak_process_rss_kib": 293948,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9933952689170837,
+      "dataset_record_id": "1573",
+      "source_archive_member": "dev/9307909642516960104.wav",
+      "source_audio_sha256": "1c22cae571433a32292df9c6c06138a725232610d82f6cb549868e87d9d520b9",
+      "normalized_audio_sha256": "e6cd25f2e6df6f28b815282270d9a7edd010d1016ce5c5fad9d5aa7ab022d439",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.52,
+      "runtime": {
+        "wall_seconds": 1.0604333180000367,
+        "real_time_factor": 0.07303259765840474,
+        "sampled_peak_process_rss_kib": 294324,
+        "rss_sampling_interval_ms": 50
+      }
+    },
+    {
+      "locale": "es_419",
+      "language": "Latin American Spanish",
+      "expected_language_code": "es",
+      "predicted_language_code": "es",
+      "probability": 0.9910878539085388,
+      "dataset_record_id": "1565",
+      "source_archive_member": "dev/9953125741287649378.wav",
+      "source_audio_sha256": "7b6705713596ce78ed1ebb3ed240072663ff663736102ccd698d8d4de47c51de",
+      "normalized_audio_sha256": "b8996381845b5862f707b4b9792561af6797d1e2761dd1ac9562f100d778f64f",
+      "audio_normalization": "Canonical PCM16 WAV; IEEE float32 inputs clamp to [-1, 1], round(sample * 32768) to nearest integer and saturate to signed 16-bit range.",
+      "duration_seconds": 14.64,
+      "runtime": {
+        "wall_seconds": 1.0606790760000422,
+        "real_time_factor": 0.07245075655737993,
+        "sampled_peak_process_rss_kib": 294276,
+        "rss_sampling_interval_ms": 50
+      }
+    }
+  ],
+  "limitations": [
+    "This fixed sample covers only four pinned FLEURS locales and 20 deterministic development utterances per locale; the sample is controlled read speech, not a population-representative accuracy estimate.",
+    "FLEURS metadata does not identify individual speakers, so utterance records cannot be claimed to represent independent speakers.",
+    "The reported Whisper score is a model probability, not a calibrated confidence measure.",
+    "This result does not establish performance on other languages, accents, conversational speech, silence, noise, or other CPU architectures/devices.",
+    "RSS is sampled every 50 ms and can miss transient peaks; measured process timing includes startup and model loading."
+  ],
+  "network_isolation": {
+    "method": "Linux network namespace via sudo unshare --net; inference ran as unprivileged runner user",
+    "trace": "strace -f -e trace=network",
+    "ip_network_syscalls_observed": false,
+    "trace_sha256": "eb299dcbacf630bff8bb9900e559bb1503025a21b4cabf29ab2a760bcc6174f5"
+  }
+}

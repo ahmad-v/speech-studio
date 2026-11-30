@@ -63,7 +63,18 @@ The [network-isolated English reference evaluation, run 46358188724](https://git
 
 ## Direct Whisper language-identification evaluation
 
-`detect-language` calls the pinned `whisper-rs 0.14.4` `WhisperState::pcm_to_mel` and `WhisperState::lang_detect` APIs. It does not invoke transcription or compare reference text. The new manually dispatched `.github/workflows/asr-language-identification.yml` measures the application operation on 20 deterministic FLEURS dev utterances for each existing locale (German, French, Italian, and Latin American Spanish), compares returned language codes to locale labels, and records per-language accuracy, a confusion matrix, top-language scores, per-utterance runtime, and sampled RSS. Model bytes and FLEURS assets are hash-pinned and downloaded before inference. Evaluation runs as the unprivileged runner inside a new Linux network namespace, with the network-syscall trace checked and hashed. FLEURS does not identify individual speakers; this is not a speaker-independent or population-representative estimate. No result is claimed until the first hosted workflow completes.
+`detect-language` calls the pinned `whisper-rs 0.14.4` `WhisperState::pcm_to_mel` and `WhisperState::lang_detect` APIs. It does not invoke transcription or compare reference text. The manually dispatched [language-identification workflow 46366695875](https://github.com/ahmad-v/speech-studio/actions/runs/46366695875) evaluated 20 deterministic FLEURS dev utterances for each of German (`de_de`), Latin American Spanish (`es_419`), French (`fr_fr`) and Italian (`it_it`). It returned the correct language code for 78 of 80 utterances (97.50%). German was 18/20 (90%): one utterance was labeled English and one French; the other three locales each scored 20/20. The confusion matrix (expected rows, detected columns) is: `de: de=18, en=1, fr=1`; `es: es=20`; `fr: fr=20`; `it: it=20`; all omitted cells are zero.
+
+| Locale | Correct | Accuracy | Mean model score (uncalibrated) | Mean wall time | Real-time factor | Maximum sampled RSS |
+|---|---:|---:|---:|---:|---:|---:|
+| German (`de_de`) | 18/20 | 90% | 0.9207 | 1.041 s/utterance | 0.0910 | 295,060 KiB |
+| Latin American Spanish (`es_419`) | 20/20 | 100% | 0.9885 | 1.061 s/utterance | 0.0903 | 294,632 KiB |
+| French (`fr_fr`) | 20/20 | 100% | 0.9841 | 1.041 s/utterance | 0.1113 | 294,704 KiB |
+| Italian (`it_it`) | 20/20 | 100% | 0.9879 | 1.058 s/utterance | 0.0668 | 295,588 KiB |
+
+The exact Whisper Tiny multilingual model was SHA-256 verified as `be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21` (upstream revision `5359861c739e955e79d9a303bcbc70fb988958b1`, MIT). References came from FLEURS dev at immutable revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd` (CC BY 4.0); the deterministic first-20-per-locale selection was fixed before inference. The Linux x64 release build used two CPU threads. The evaluator and child application ran as the unprivileged runner user in a fresh Linux network namespace; `strace -f -e trace=network` recorded no IPv4/IPv6 syscalls (trace SHA-256 `eb299dcbacf630bff8bb9900e559bb1503025a21b4cabf29ab2a760bcc6174f5`).
+
+The [durable per-sample result](../benchmarks/results/whisper-tiny-fleurs-language-identification-2026-11-30-run46366695875.json) includes exact audio hashes, labels, predictions, per-sample scores, runtime/RSS, model and dataset provenance. The workflow artifact SHA-256 is `8f12e9e6ef04952dad37353fed82002e330afa8d48509167da0c486fa8ea53fc` (artifact ID `15352198783`). This fixed sample is controlled read speech and is not population-representative or evidence of speaker-independent performance; FLEURS does not identify individual speakers. Scores are uncalibrated model probabilities. No performance claim follows for other languages, accents, conversational speech, silence, noise, or non-Linux devices; RSS polling every 50 ms can miss short peaks.
 
 ## Speaker diarization reference result
 
