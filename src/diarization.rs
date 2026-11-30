@@ -562,7 +562,7 @@ pub fn diarize_srt(
     feature = "gui",
     feature = "audio-playback"
 ))]
-pub fn diarize_cues(
+pub(crate) fn diarize_cues(
     input: &Path,
     cues: &[crate::Segment],
     job: &Job,
@@ -574,7 +574,10 @@ pub fn diarize_cues(
 
 /// Assign each transcript cue to the speaker with the greatest temporal
 /// overlap. Cues with no detected overlap remain explicitly unlabeled.
-pub fn label_cues(cues: &[crate::Segment], turns: &[SpeakerTurn]) -> Result<Vec<SpeakerCue>> {
+pub(crate) fn label_cues(
+    cues: &[crate::Segment],
+    turns: &[SpeakerTurn],
+) -> Result<Vec<SpeakerCue>> {
     if cues.is_empty() || cues.len() > 20_000 || turns.len() > MAX_SEGMENTS {
         return Err(Error::input(
             "Transcript or diarization result exceeds its limit",
@@ -614,7 +617,7 @@ pub fn label_cues(cues: &[crate::Segment], turns: &[SpeakerTurn]) -> Result<Vec<
 }
 
 /// Build a versioned, portable speaker-labeled transcript document.
-pub fn transcript_document(
+pub(crate) fn transcript_document(
     speaker_count: u32,
     segments: Vec<SpeakerCue>,
 ) -> Result<DiarizedTranscript> {
