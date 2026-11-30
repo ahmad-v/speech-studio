@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "src/diarization.rs"
+      - "src/diarization_worker.rs"
+      - "src/tts.rs"
+      - "tts-worker/**"
+      - "packaging/tts_worker_manifest.py"
       - "packaging/diarization/**"
       - "packaging/diarization_pack.py"
       - "benchmarks/create_diarization_reference_fixture.py"
@@ -64,11 +68,19 @@ jobs:
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/speaker-embedding.onnx" \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
 
-      - name: Build the native application and optional sherpa engine
-        run: cargo build --locked --features diarization --bin speech-studio --jobs 2
+      - name: Build a Sherpa-free host and isolated Sherpa worker
+        run: |
+          set -euo pipefail
+          cargo tree --locked --no-default-features --features diarization -e normal > "$RUNNER_TEMP/host-dependencies.txt"
+          ! grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-dependencies.txt"
+          cargo tree --locked --package speech-studio-tts-worker -e normal > "$RUNNER_TEMP/worker-dependencies.txt"
+          grep -q 'sherpa-onnx' "$RUNNER_TEMP/worker-dependencies.txt"
+          ! grep -q 'whisper-rs' "$RUNNER_TEMP/worker-dependencies.txt"
+          cargo build --locked --no-default-features --features diarization --bin speech-studio --jobs 2
+          cargo build --locked --package speech-studio-tts-worker --jobs 2
 
       - name: Run diarization result normalization tests
-        run: 'cargo test --locked --features diarization --lib diarization::tests:: -- --nocapture'
+        run: 'cargo test --locked --no-default-features --features diarization-engine --lib diarization::tests:: -- --nocapture'
 
       - name: Assemble and install the offline model pack
         run: |
@@ -78,6 +90,7 @@ jobs:
             "$RUNNER_TEMP/diarization-pack"
           mkdir -p target/debug/engines
           cp -a "$RUNNER_TEMP/diarization-pack/engines/speaker-diarization-pyannote3-3dspeaker-v1" target/debug/engines/
+          python3 packaging/tts_worker_manifest.py target/debug target/debug/speech-studio-tts-worker --include-diarization
           test -f target/debug/engines/speaker-diarization-pyannote3-3dspeaker-v1/manifest.json
 
       - name: Verify installed model and run an offline inference smoke

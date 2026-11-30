@@ -6,7 +6,9 @@ mod audio_model;
 pub mod audio_ui;
 mod cue_edit;
 #[cfg(feature = "diarization")]
-mod diarization;
+pub mod diarization;
+#[cfg(feature = "diarization")]
+mod diarization_worker;
 #[cfg(any(feature = "audio-playback", test))]
 mod recording;
 #[cfg(feature = "translation")]
@@ -1558,16 +1560,12 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
         }
         #[cfg(feature = "diarization")]
         "verify-diarization-pack" => {
-            let paths = diarization::verify_installed_pack(&j)?;
-            out.preview = format!(
-                "Verified offline diarization pack at {}",
-                paths.root.display()
-            );
+            out.preview = diarization_worker::verify_pack(&j)?;
         }
         #[cfg(feature = "diarization")]
         "diarize-speakers" => {
             require_json_output(&r.output)?;
-            let result = diarization::diarize_installed_wav(&r.input, &r.parameter, &j)?;
+            let result = diarization_worker::diarize(&r.input, &r.parameter, &j)?;
             let bytes = serde_json::to_vec_pretty(&result)?;
             write_bytes(&r.output, &bytes)?;
             out.preview = format!(
@@ -1585,7 +1583,12 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
                 return Err(Error::input("Parameter must name an SRT transcript"));
             }
             let transcript = Path::new(r.parameter.trim());
-            let document = diarization::diarize_srt(&r.input, transcript, "", &j)?;
+            let result = diarization_worker::diarize(&r.input, "", &j)?;
+            let source = String::from_utf8(read_bounded(transcript, 2 * 1024 * 1024)?)
+                .map_err(|_| Error::input("Transcript must be UTF-8 SRT"))?;
+            let cues = parse(&source)?;
+            let segments = diarization::label_cues(&cues, &result.turns)?;
+            let document = diarization::transcript_document(result.speaker_count, segments)?;
             let labeled = document
                 .segments
                 .iter()

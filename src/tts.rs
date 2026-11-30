@@ -15,7 +15,7 @@ use std::{
     },
 };
 
-const WORKER_ID: &str = "speech-studio-tts-worker";
+const WORKER_ID: &str = "speech-studio-sherpa-worker";
 const MAX_SAMPLES: u64 = 48_000 * 180;
 const MAX_WAV_BYTES: u64 = MAX_SAMPLES * 2 + 128;
 const MAX_REQUEST_BYTES: usize = 8 * 1024 + 512;
@@ -32,8 +32,12 @@ impl Drop for ScratchDirectory {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WorkerResponse {
+    #[serde(default)]
+    schema_version: Option<u32>,
     sample_count: Option<u64>,
     preview: String,
+    #[serde(default)]
+    diarization: Option<serde_json::Value>,
 }
 
 fn run_worker(
@@ -66,8 +70,14 @@ fn run_worker(
             "Private TTS worker returned an oversized response",
         ));
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| Error::engine(format!("Invalid private TTS worker response: {error}")))
+    let response: WorkerResponse = serde_json::from_slice(&output.stdout)
+        .map_err(|error| Error::engine(format!("Invalid private TTS worker response: {error}")))?;
+    if response.schema_version != Some(1) || response.diarization.is_some() {
+        return Err(Error::engine(
+            "Private Sherpa worker returned an incompatible TTS response",
+        ));
+    }
+    Ok(response)
 }
 
 pub(crate) fn verify_private_tts_pack(job: &Job) -> Result<String> {

@@ -5,26 +5,36 @@
 //! `engines/speaker-diarization-v1` directory and must pass the pinned manifest
 //! hashes before inference.
 
-use localwright_core::{read_bounded, Error, Job, Result};
+#[cfg(feature = "diarization-engine")]
+use localwright_core::{read_bounded, Job};
+use localwright_core::{Error, Result};
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "diarization-engine")]
 use sha2::{Digest, Sha256};
+#[cfg(feature = "diarization-engine")]
 use sherpa_onnx::{
     FastClusteringConfig, OfflineSpeakerDiarization, OfflineSpeakerDiarizationConfig,
     OfflineSpeakerSegmentationPyannoteModelConfig, SpeakerEmbeddingExtractorConfig,
 };
+use std::collections::BTreeSet;
+#[cfg(feature = "diarization-engine")]
 use std::{
-    collections::BTreeSet,
     fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
 };
 
 pub const PACK_ID: &str = "speaker-diarization-pyannote3-3dspeaker-v1";
+#[cfg(feature = "diarization-engine")]
 const SEGMENTATION_MODEL: &str = "segmentation.int8.onnx";
+#[cfg(feature = "diarization-engine")]
 const EMBEDDING_MODEL: &str = "speaker-embedding.onnx";
+#[cfg(feature = "diarization-engine")]
 const MAX_AUDIO_SAMPLES: usize = 9_600_000; // 10 min at 16 kHz
 const MAX_SEGMENTS: usize = 100_000;
+#[cfg(feature = "diarization-engine")]
 const MAX_SPEAKERS: usize = 100;
+#[cfg(feature = "diarization-engine")]
 const MAX_MANIFEST_BYTES: u64 = 32 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -135,6 +145,7 @@ pub fn validate_document(document: &DiarizedTranscript) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "diarization-engine")]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DiarizationSettings {
@@ -144,10 +155,12 @@ struct DiarizationSettings {
     speaker_count: Option<u32>,
 }
 
+#[cfg(feature = "diarization-engine")]
 fn default_threshold() -> f32 {
     0.5
 }
 
+#[cfg(feature = "diarization-engine")]
 fn dense_speaker_indexes(
     raw_ids: impl IntoIterator<Item = i32>,
 ) -> Result<std::collections::BTreeMap<i32, u32>> {
@@ -162,17 +175,20 @@ fn dense_speaker_indexes(
         .collect())
 }
 
+#[cfg(feature = "diarization-engine")]
 fn valid_confidence(score: f32) -> Option<f32> {
     (score.is_finite() && (-1.0..=1.0).contains(&score)).then_some(score)
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg(feature = "diarization-engine")]
 pub struct PackPaths {
     pub root: PathBuf,
     pub segmentation_model: PathBuf,
     pub embedding_model: PathBuf,
 }
 
+#[cfg(feature = "diarization-engine")]
 fn manifest() -> Result<PackManifest> {
     let parsed: PackManifest =
         serde_json::from_str(include_str!("../packaging/diarization/manifest.json"))?;
@@ -215,6 +231,7 @@ fn manifest() -> Result<PackManifest> {
     Ok(parsed)
 }
 
+#[cfg(feature = "diarization-engine")]
 fn pack_root(app_root: &Path) -> Result<PathBuf> {
     let engines = app_root.join("engines");
     let engines_meta = fs::symlink_metadata(&engines)
@@ -242,6 +259,7 @@ fn pack_root(app_root: &Path) -> Result<PathBuf> {
     Ok(canonical)
 }
 
+#[cfg(feature = "diarization-engine")]
 fn hash_file(path: &Path, expected_bytes: u64, job: &Job) -> Result<String> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() != expected_bytes
@@ -279,6 +297,7 @@ fn hash_file(path: &Path, expected_bytes: u64, job: &Job) -> Result<String> {
 }
 
 /// Check every model and license asset before loading native inference.
+#[cfg(feature = "diarization-engine")]
 pub fn verify_pack_at(app_root: &Path, job: &Job) -> Result<PackPaths> {
     let manifest = manifest()?;
     let root = pack_root(app_root)?;
@@ -336,6 +355,7 @@ pub fn verify_pack_at(app_root: &Path, job: &Job) -> Result<PackPaths> {
 }
 
 /// Find a verified pack adjacent to the application executable.
+#[cfg(feature = "diarization-engine")]
 pub fn verify_installed_pack(job: &Job) -> Result<PackPaths> {
     let executable = std::env::current_exe()?;
     let app_root = executable
@@ -347,6 +367,7 @@ pub fn verify_installed_pack(job: &Job) -> Result<PackPaths> {
 /// Run sherpa-onnx's segmentation, embedding and clustering pipeline.
 /// The native call is not interruptible internally; cancellation is checked
 /// immediately before and after inference and while validating the model pack.
+#[cfg(feature = "diarization-engine")]
 pub fn diarize_samples(
     samples: &[f32],
     sample_rate_hz: u32,
@@ -475,6 +496,7 @@ pub fn diarize_samples(
 /// Run the verified application-relative model pack on a bounded mono PCM16
 /// WAV. `settings` may be blank or JSON with `threshold` (0..=1) and an
 /// optional fixed `speaker_count` (1..=100).
+#[cfg(feature = "diarization-engine")]
 pub fn diarize_wav(
     input: &Path,
     app_root: &Path,
@@ -507,6 +529,7 @@ pub fn diarize_wav(
 }
 
 /// Run the installed offline pack next to the current executable.
+#[cfg(feature = "diarization-engine")]
 pub fn diarize_installed_wav(input: &Path, settings: &str, job: &Job) -> Result<DiarizationResult> {
     let executable = std::env::current_exe()
         .map_err(|_| Error::input("Could not locate the Speech Studio executable"))?;
@@ -518,6 +541,7 @@ pub fn diarize_installed_wav(input: &Path, settings: &str, job: &Job) -> Result<
 
 /// Run diarization and bind the resulting recording-local labels to an SRT
 /// transcript. Uncovered cues stay explicitly unlabeled.
+#[cfg(feature = "diarization-engine")]
 pub fn diarize_srt(
     input: &Path,
     transcript: &Path,
@@ -533,7 +557,11 @@ pub fn diarize_srt(
 }
 
 /// Run the installed pack against a loaded native-workspace transcript.
-#[cfg(all(feature = "gui", feature = "audio-playback"))]
+#[cfg(all(
+    feature = "diarization-engine",
+    feature = "gui",
+    feature = "audio-playback"
+))]
 pub fn diarize_cues(
     input: &Path,
     cues: &[crate::Segment],
@@ -651,7 +679,7 @@ pub fn reassign_cue_speaker(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "diarization-engine"))]
 mod tests {
     use super::*;
 

@@ -8,10 +8,14 @@ on:
       - 'src/tts.rs'
       - 'src/tts_process.rs'
       - 'src/tts_engine.rs'
+      - 'src/diarization.rs'
+      - 'src/diarization_worker.rs'
       - 'src/lib.rs'
       - 'tts-worker/**'
       - 'packaging/tts_worker_manifest.py'
       - 'packaging/test_tts_worker_manifest.py'
+      - 'packaging/diarization/**'
+      - 'packaging/diarization_pack.py'
       - '.github/workflows/tts-worker-isolation-linux.yml'
   workflow_dispatch:
 
@@ -37,7 +41,7 @@ jobs:
           persist-credentials: false
 
       - name: Install native tools
-        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev strace
+        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev strace espeak-ng ffmpeg
 
       - name: Configure portable Whisper CPU kernels
         run: echo "CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" >> "$GITHUB_ENV"
@@ -61,6 +65,9 @@ jobs:
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict.dict" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict-license" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/LICENSE
           python3 packaging/tts_model_pack.py "$RUNNER_TEMP/kitten.tar.bz2" "$RUNNER_TEMP/cmudict.dict" "$RUNNER_TEMP/cmudict-license" "$RUNNER_TEMP/tts-pack"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/segmentation.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/speaker-embedding.onnx" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
+          python3 packaging/diarization_pack.py "$RUNNER_TEMP/segmentation.tar.bz2" "$RUNNER_TEMP/speaker-embedding.onnx" "$RUNNER_TEMP/diarization-pack"
 
       - name: Build combined ASR application and separate Sherpa worker
         env:
@@ -68,7 +75,7 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: |
           set -euo pipefail
-          cargo tree --locked --no-default-features --features asr,tts -e normal > "$RUNNER_TEMP/host-dependencies.txt"
+          cargo tree --locked --no-default-features --features asr,tts,diarization -e normal > "$RUNNER_TEMP/host-dependencies.txt"
           if grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-dependencies.txt"; then
             echo 'Sherpa must not be in the combined ASR+TTS host dependency graph' >&2
             cat "$RUNNER_TEMP/host-dependencies.txt" >&2
@@ -76,7 +83,11 @@ jobs:
           fi
           cargo tree --locked --package speech-studio-tts-worker -e normal > "$RUNNER_TEMP/worker-dependencies.txt"
           grep -q 'sherpa-onnx' "$RUNNER_TEMP/worker-dependencies.txt"
-          cargo build --locked --release --no-default-features --features asr,tts --bin speech-studio -j 2
+          if grep -q 'whisper-rs' "$RUNNER_TEMP/worker-dependencies.txt"; then
+            echo 'Sherpa worker must not link Whisper' >&2
+            exit 1
+          fi
+          cargo build --locked --release --no-default-features --features asr,tts,diarization --bin speech-studio -j 2
           cargo build --locked --release --package speech-studio-tts-worker -j 2
           ldd target/release/speech-studio | tee "$RUNNER_TEMP/host-ldd.txt"
           ldd target/release/speech-studio-tts-worker | tee "$RUNNER_TEMP/worker-ldd.txt"
@@ -92,7 +103,8 @@ jobs:
           python3 packaging/install_whisper_model_pack.py "$RUNNER_TEMP/asr-model-packs/whisper-tiny-en.zip" "$app" --model-id whisper-tiny-en
           mkdir -p "$app/engines"
           cp -R "$RUNNER_TEMP/tts-pack/engines/tts-en-us-kitten-nano-v0_8-int8" "$app/engines/"
-          python3 packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker"
+          cp -R "$RUNNER_TEMP/diarization-pack/engines/speaker-diarization-pyannote3-3dspeaker-v1" "$app/engines/"
+          python3 packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker" --include-diarization
           python3 packaging/test_tts_worker_manifest.py
           du -sb "$app" | tee "$RUNNER_TEMP/app-size.txt"
           sha256sum "$app/speech-studio" "$app/speech-studio-tts-worker" > "$RUNNER_TEMP/binary-hashes.txt"
@@ -129,9 +141,33 @@ jobs:
           json.dump(result, open(report, "w"), indent=2)
           print(json.dumps(result, indent=2))
           PY
+          espeak-ng -v en-us+m1 -w "$RUNNER_TEMP/speaker-a.wav" 'The first speaker is describing an isolated inference test.'
+          espeak-ng -v en+f2 -w "$RUNNER_TEMP/speaker-b.wav" 'The second speaker replies in the same recording.'
+          ffmpeg -v error -y -i "$RUNNER_TEMP/speaker-a.wav" -i "$RUNNER_TEMP/speaker-b.wav" \
+            -filter_complex '[0:a][1:a]concat=n=2:v=0:a=1[out]' -map '[out]' \
+            -ar 16000 -ac 1 -c:a pcm_s16le "$RUNNER_TEMP/two-speaker.wav"
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/diarization-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli verify-diarization-pack '' ''
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/diarization-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli diarize-speakers "$RUNNER_TEMP/two-speaker.wav" "$RUNNER_TEMP/turns.json" ''
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/diarization-network.trace; then exit 1; fi
+          python3 - "$RUNNER_TEMP/turns.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          assert data['schema_version'] == 1
+          assert 1 <= data['speaker_count'] <= 100
+          assert data['turns']
+          assert all(0 <= turn['speaker_index'] < data['speaker_count'] for turn in data['turns'])
+          print(f"Isolated Sherpa worker returned {len(data['turns'])} speaker turns")
+          PY
           cp "$RUNNER_TEMP/app-size.txt" "$RUNNER_TEMP/binary-hashes.txt" "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt" "$RUNNER_TEMP/host-dependencies.txt" "$RUNNER_TEMP/worker-dependencies.txt" dist/tts-worker/
           cp packaging/whisper-model/manifest.json dist/tts-worker/whisper-manifest.json
           cp packaging/tts-model/manifest.json dist/tts-worker/tts-manifest.json
+          cp packaging/diarization/manifest.json dist/tts-worker/diarization-manifest.json
 
       - name: Upload isolation evidence
         if: always()

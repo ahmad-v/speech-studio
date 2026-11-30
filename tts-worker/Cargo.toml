@@ -13,6 +13,7 @@ serde_json = "=1.0.140"
 hound = "=3.5.1"
 sha2 = "=0.10.9"
 sherpa-onnx = { version = "=2.0.3", default-features = false, features = ["static"] }
+speech-studio = { path = "..", default-features = false, features = ["diarization-engine"] }
 
 [dev-dependencies]
 tempfile = "=3.19.1"
