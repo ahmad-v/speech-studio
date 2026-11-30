@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "fixture_id": "librispeech-test-clean-two-speaker-turns-v1",
+  "dataset": "LibriSpeech ASR corpus, test-clean split",
+  "dataset_identifier": "OpenSLR SLR12",
+  "dataset_url": "https://www.openslr.org/12/",
+  "archive_url": "https://www.openslr.org/resources/12/test-clean.tar.gz",
+  "archive_filename": "test-clean.tar.gz",
+  "archive_size_bytes": 346663984,
+  "archive_sha256": "39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23",
+  "archive_md5": "32fa31d27d2e1cad72775fee3f4849a9",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Vassil Panayotov, Guoguo Chen, Daniel Povey, and Sanjeev Khudanpur, LibriSpeech ASR corpus, OpenSLR SLR12, 2015. https://www.openslr.org/12/",
+  "recording_provenance": "Natural read audiobook utterances from the LibriSpeech test-clean corpus. The fixture concatenates individual, independently speaker-labeled dataset utterances with 600 ms silence; it is a controlled sequential-turn evaluation, not a spontaneous conversation.",
+  "selection_rule": "After verifying the official archive MD5, parse LibriSpeech/test-clean entries. Select the numerically lowest two speaker IDs with at least three utterances each whose FLAC metadata reports 4 through 12 seconds. For each speaker take the first three eligible utterances in pinned archive order, then alternate speakers. The source filename's speaker ID supplies the recording-local reference label; boundaries are exact source utterance sample boundaries after 16 kHz mono PCM16 normalization.",
+  "minimum_utterance_ms": 4000,
+  "maximum_utterance_ms": 12000,
+  "utterances_per_speaker": 3,
+  "silence_between_turns_ms": 600,
+  "sample_rate_hz": 16000,
+  "scoring_policy": {
+    "metric": "diarization error rate",
+    "frame_ms": 10,
+    "collar_ms": 250,
+    "collar_rule": "Exclude a 250 ms half-window around every reference turn start and end; excluded frames are not included in the denominator.",
+    "overlap_rule": "Ignore any frame with more than one reference speaker active. The assembled fixture is sequential by construction and should contain no intended overlap.",
+    "speaker_mapping": "Choose the one-to-one hypothesis-to-reference speaker mapping that maximizes time-weighted overlap. Speaker labels are corpus recording-local identifiers and do not establish personal identity."
+  },
+  "evaluation_class": "controlled_natural_speech_diarization_reference",
+  "evaluation_limitations": "Six natural read-speech utterances from two LibriSpeech test-clean narrator IDs, assembled as alternating isolated turns. This measures controlled segment-level speaker assignment only; it does not represent spontaneous conversation, overlapping speech, broad accents/noise conditions, or population-level diarization accuracy."
+}

@@ -205,7 +205,7 @@ def evaluate_files(audio_path: Path, reference_path: Path, hypothesis_path: Path
         collar_ms=collar_ms, frame_ms=frame_ms,
     )
     result = {
-        "evaluation": "controlled_synthetic_diarization_reference",
+        "evaluation": reference.get("evaluation_class", "controlled_synthetic_diarization_reference"),
         "scorer_version": SCORER_VERSION,
         "fixture_id": reference["fixture_id"],
         "fixture_provenance": reference["audio_license_and_provenance"],
@@ -231,7 +231,10 @@ def evaluate_files(audio_path: Path, reference_path: Path, hypothesis_path: Path
             "audio_file_sha256_verified": True,
             "audio_not_distributed": True,
             "network_trace_checked_no_ipv4_ipv6_calls": offline_network_checked,
-            "interpretation": "Single deterministic eSpeak NG synthetic sequential-turn regression only; not a natural-speech diarization accuracy estimate.",
+            "interpretation": reference.get(
+                "evaluation_limitations",
+                "Single deterministic eSpeak NG synthetic sequential-turn regression only; not a natural-speech diarization accuracy estimate.",
+            ),
         },
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
