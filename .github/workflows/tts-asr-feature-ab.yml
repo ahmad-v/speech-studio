@@ -57,7 +57,11 @@ jobs:
       - name: Confirm source artifact retained ASR evidence and installed model pack
         run: |
           set -euo pipefail
-          test -x "$RUNNER_TEMP/combined/staged-app/speech-studio"
+          find "$RUNNER_TEMP/combined" -maxdepth 4 -type f -printf '%P %s bytes\n' | head -80
+          test -f "$RUNNER_TEMP/combined/staged-app/speech-studio"
+          # Actions artifacts preserve bytes and hashes, but normalize file
+          # modes. Restore the executable bit before running the staged app.
+          chmod 755 "$RUNNER_TEMP/combined/staged-app/speech-studio"
           test -f "$RUNNER_TEMP/combined/staged-app/engines/tts-en-us-kitten-nano-v0_8-int8/manifest.json"
           test -f "$RUNNER_TEMP/combined/offline-results/asr-reference.json"
           python3 - "$RUNNER_TEMP/combined/offline-results/asr-reference.json" <<'PY'
