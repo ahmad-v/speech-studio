@@ -251,14 +251,41 @@ def verify_overlay(overlay: Path) -> dict:
         or [item.get("id") for item in manifest.get("engines", [])] != list(ENGINE_IDS)
     ):
         raise ValueError("overlay metadata does not match the supported native Linux x64 pack set")
-    records = inventory(overlay / "engines")
-    if records != manifest["engines"] or sum(item["installed_bytes"] for item in records) != manifest.get("installed_asset_bytes"):
-        raise ValueError("overlay manifest does not match its verified engine assets")
+    _verify_installed_manifest(manifest, overlay / "engines")
     expected_files = {MANIFEST_NAME, "README.txt"}
     actual_files = {item.name for item in overlay.iterdir()}
     if actual_files != expected_files | {"engines"}:
         raise ValueError("overlay contains unexpected top-level entries")
     return manifest
+
+
+def _verify_installed_manifest(manifest: dict, engines: Path) -> dict:
+    if (
+        manifest.get("schema_version") != 1
+        or manifest.get("overlay_id") != OVERLAY_ID
+        or manifest.get("target") != TARGET
+        or [item.get("id") for item in manifest.get("engines", [])] != list(ENGINE_IDS)
+    ):
+        raise ValueError("installed engine manifest does not match supported Linux x64 packs")
+    records = inventory(engines)
+    if records != manifest["engines"] or sum(item["installed_bytes"] for item in records) != manifest.get("installed_asset_bytes"):
+        raise ValueError("installed engine manifest does not match verified assets")
+    return manifest
+
+
+def verify_installed_app(app: Path) -> dict:
+    """Verify the engines after installation beside an app with other files."""
+    if app.is_symlink() or not app.is_dir():
+        raise ValueError("installed application must be a real directory")
+    executable = app / APPLICATION
+    if executable.is_symlink() or not executable.is_file():
+        raise ValueError("installed application binary is missing or linked")
+    check_binary(executable, TARGET)
+    manifest_path = app / MANIFEST_NAME
+    if manifest_path.is_symlink() or not manifest_path.is_file() or manifest_path.stat().st_size > 2 * 1024 * 1024:
+        raise ValueError("installed engine manifest is missing, linked, or too large")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return _verify_installed_manifest(manifest, app / "engines")
 
 
 def install(args: argparse.Namespace) -> dict:

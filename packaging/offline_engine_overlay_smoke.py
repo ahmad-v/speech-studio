@@ -137,7 +137,7 @@ def assert_no_overwrite(binary: Path, operation: str, args: list[str], output: P
 
 def execute(app: Path, audio: Path, diarization_audio: Path, output: Path) -> dict:
     binary = app / overlay.APPLICATION
-    manifest = overlay.verify_overlay(app)
+    manifest = overlay.verify_installed_app(app)
     if binary.is_symlink() or not binary.is_file():
         raise ValueError("installed app binary is missing or linked")
     # All output paths live in a fresh directory; the CLI itself also uses

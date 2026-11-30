@@ -67,6 +67,8 @@ class OfflineEngineOverlayTests(unittest.TestCase):
                 check.assert_called_once_with(executable, overlay.TARGET)
                 self.assertEqual(result["engine_count"], 4)
                 self.assertTrue((app / "engines" / engine_ids[0] / "model.bin").is_file())
+                installed_manifest = overlay.verify_installed_app(app)
+                self.assertEqual(installed_manifest["overlay_id"], overlay.OVERLAY_ID)
                 before = (app / "engines" / engine_ids[0] / "model.bin").read_bytes()
                 with self.assertRaises(FileExistsError):
                     overlay.install(argparse_namespace(app, source))
