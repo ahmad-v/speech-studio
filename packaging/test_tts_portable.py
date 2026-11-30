@@ -130,6 +130,10 @@ class TtsPortableTests(unittest.TestCase):
         self.assertEqual(set(record["targets"]), expected_targets)
         self.assertEqual(record["model_provenance"]["model_revision"],
                          portable.TTS_MANIFEST["model_revision"])
+        self.assertEqual(record["model_provenance"]["asset_files"],
+                         portable.TTS_MANIFEST["files"])
+        self.assertEqual(record["model_provenance"]["lexicon_sha256"],
+                         portable.TTS_MANIFEST["lexicon_sha256"])
         expected_manifest_sha = __import__("hashlib").sha256(
             __import__("json").dumps(
                 portable.TTS_MANIFEST, sort_keys=True, separators=(",", ":")
