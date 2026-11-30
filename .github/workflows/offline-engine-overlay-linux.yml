@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - codex/offline-engine-overlay-linux-x64
+    paths:
+      - packaging/offline_engine_overlay.py
+      - packaging/offline_engine_overlay_smoke.py
+      - packaging/test_offline_engine_overlay.py
   workflow_dispatch:
 
 permissions:
