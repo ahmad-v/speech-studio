@@ -180,8 +180,22 @@ jobs:
           cp -R "$RUNNER_TEMP/asset-input/diarization-pack/engines/speaker-diarization-pyannote3-3dspeaker-v1" "$app/engines/"
           python packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker$suffix" --include-diarization
           python packaging/test_tts_worker_manifest.py
-          test_binary=$(find "target/$BUILD_TARGET/release/deps" -maxdepth 1 -type f -name 'combined_installed_engines-*' -print -quit)
-          test -n "$test_binary"
+          test_binary=$(python - "$BUILD_TARGET" "$RUNNER_OS" <<'PY'
+          import pathlib, sys
+          directory = pathlib.Path("target") / sys.argv[1] / "release" / "deps"
+          expected_suffix = ".exe" if sys.argv[2] == "Windows" else ""
+          candidates = sorted(
+              path for path in directory.glob("combined_installed_engines-*")
+              if path.is_file() and path.suffix.lower() == expected_suffix
+          )
+          if len(candidates) != 1:
+              raise SystemExit(
+                  f"Expected one executable test harness with suffix {expected_suffix!r}, "
+                  f"found {len(candidates)} in {directory}"
+              )
+          print(candidates[0])
+          PY
+          )
           install -m 755 "$test_binary" "$app/combined-installed-engines$suffix"
           if [[ "$RUNNER_OS" == Linux ]]; then
             ldd "$app/speech-studio$suffix" | tee "$RUNNER_TEMP/host-libraries.txt"
