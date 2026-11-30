@@ -74,11 +74,7 @@ pub(crate) fn verify_private_tts_pack(job: &Job) -> Result<String> {
     Ok(run_worker("verify", vec![], vec![], job)?.preview)
 }
 
-pub(crate) fn handle_request(
-    parameter: &str,
-    output: &Path,
-    job: &Job,
-) -> Result<usize> {
+pub(crate) fn handle_request(parameter: &str, output: &Path, job: &Job) -> Result<usize> {
     synthesize_file(parameter, output, job, None)
 }
 
@@ -247,7 +243,10 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+            assert_eq!(
+                fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
         }
         drop(scratch);
         assert!(!path.exists());
