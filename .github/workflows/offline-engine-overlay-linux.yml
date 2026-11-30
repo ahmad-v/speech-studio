@@ -35,7 +35,7 @@ jobs:
             libwayland-dev libasound2-dev pkg-config strace ffmpeg espeak-ng
 
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.88.0 --profile minimal
+        run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
 
       - name: Configure portable Whisper CPU kernels
         run: echo "CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" >> "$GITHUB_ENV"
