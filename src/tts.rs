@@ -78,6 +78,14 @@ pub(crate) fn handle_request(
     parameter: &str,
     output: &Path,
     job: &Job,
+) -> Result<usize> {
+    synthesize_file(parameter, output, job, None)
+}
+
+pub(crate) fn synthesize_file(
+    parameter: &str,
+    output: &Path,
+    job: &Job,
     progress: Option<Arc<AtomicUsize>>,
 ) -> Result<usize> {
     if parameter.len() > MAX_REQUEST_BYTES
