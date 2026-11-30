@@ -1,6 +1,9 @@
 name: Installed offline speech engine overlay (Linux x64)
 
 on:
+  push:
+    branches:
+      - codex/offline-engine-overlay-linux-x64
   workflow_dispatch:
 
 permissions:
