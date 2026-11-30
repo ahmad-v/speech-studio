@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -18,7 +19,25 @@ from tts_model_pack import MANIFEST as TTS_MANIFEST, verify_pack_directory
 from whisper_model_pack import DEFAULT_MODEL, MANIFESTS, load_manifest, stage_model
 
 
-def verify_tts_portable_pack(command, cwd):
+def child_peak_rss_kib():
+    """Return the maximum reaped child RSS where the host exposes it.
+
+    Python reports Linux values in KiB and macOS values in bytes. This is a
+    process high-water mark for the synthesis subprocesses, not an OS quota or
+    a sampled process-tree measurement. Windows does not expose RUSAGE_CHILDREN.
+    """
+    try:
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    except (ImportError, AttributeError, OSError):
+        return None
+    if peak <= 0:
+        return None
+    return int(peak / 1024) if sys.platform == "darwin" else int(peak)
+
+
+def verify_tts_portable_pack(command, cwd, target):
     verified = subprocess.run(
         [command, "--cli", "verify-tts-pack", "", "", ""],
         cwd=cwd,
@@ -94,8 +113,31 @@ def verify_tts_portable_pack(command, cwd):
                     digest_after = hashlib.file_digest(audio_file, "sha256").hexdigest()
                 if duplicate.returncode == 0 or digest_after != digest_before:
                     raise SystemExit("TTS output collision did not preserve the existing WAV")
-    print(json.dumps({"tts_model_pack": TTS_MANIFEST["id"], "voices": results,
-                      "existing_output_preservation": "passed"}, ensure_ascii=False))
+    peak_rss = child_peak_rss_kib()
+    report = {
+        "schema_version": 1,
+        "verification": "extracted offline development pack synthesis smoke and performance",
+        "target": target,
+        "host_platform": sys.platform,
+        "model_pack": TTS_MANIFEST["id"],
+        "model_revision": TTS_MANIFEST["model_revision"],
+        "model_manifest_sha256": hashlib.sha256(
+            json.dumps(TTS_MANIFEST, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest(),
+        "engine_version": TTS_MANIFEST["engine_version"],
+        "voices": results,
+        "peak_child_rss_kib": peak_rss,
+        "memory_measurement": (
+            "Python RUSAGE_CHILDREN maximum RSS across reaped CLI child processes; "
+            "Linux values converted from KiB where needed; not a sampled process-tree bound"
+            if peak_rss is not None
+            else "not available on this host"
+        ),
+        "existing_output_preservation": "passed",
+        "audio_quality": "not evaluated; WAV validity and runtime are not intelligibility or naturalness metrics",
+    }
+    print(json.dumps(report, ensure_ascii=False))
+    return report
 
 
 def main():
@@ -220,8 +262,9 @@ def main():
         help_tts = any(line.startswith("synthesize-speech:") for line in result.stdout.splitlines())
         if help_tts != bool(args.tts_pack):
             raise SystemExit("TTS-enabled binary and private speech pack must be supplied together")
+        tts_report = None
         if args.tts_pack:
-            verify_tts_portable_pack(command, command.parent)
+            tts_report = verify_tts_portable_pack(command, command.parent, args.target)
         if args.whisper_model:
             installed = extracted / name / "engines" / manifest["id"] / manifest["file"]
             with installed.open("rb") as model:
@@ -235,6 +278,21 @@ def main():
         (args.output / "SHA256SUMS").write_text(
             f"{digest}  {archive.name}\n", encoding="ascii"
         )
+        if tts_report is not None:
+            tts_report["archive"] = {
+                "filename": archive.name,
+                "sha256": digest,
+                "compressed_bytes": archive.stat().st_size,
+                "extracted_bytes": sum(
+                    path.stat().st_size
+                    for path in bundle.rglob("*")
+                    if path.is_file()
+                ),
+            }
+            (args.output / "TTS_PERFORMANCE_SMOKE.json").write_text(
+                json.dumps(tts_report, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
 
 
 if __name__ == "__main__":
