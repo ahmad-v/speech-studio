@@ -5,6 +5,7 @@ on:
     branches:
       - codex/offline-engine-overlay-linux-x64
     paths:
+      - .github/workflows/offline-engine-overlay-linux.yml
       - packaging/offline_engine_overlay.py
       - packaging/offline_engine_overlay_smoke.py
       - packaging/test_offline_engine_overlay.py
