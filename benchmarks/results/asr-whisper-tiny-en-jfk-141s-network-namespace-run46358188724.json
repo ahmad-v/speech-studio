@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "evaluation": "single_reference_fixture",
+  "fixture_id": "jfk-inaugural-first-141s",
+  "engine": "whisper-rs",
+  "model": {
+    "id": "whisper-tiny-en",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+    "installed_file_sha256": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+    "bytes": 77704715,
+    "license": "MIT"
+  },
+  "audio": {
+    "sha256": "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c",
+    "bytes": 4512078,
+    "duration_seconds": 141.0,
+    "sample_rate_hz": 16000,
+    "channels": 1
+  },
+  "reference_text": "Vice President Johnson, Mr. Speaker, Mr. Chief Justice, President Eisenhower, Vice President Nixon, President Truman, Reverend Clergy, fellow citizens: We observe today not a victory of party but a celebration of freedom—symbolizing an end as well as a beginning—signifying renewal as well as change. For I have sworn before you and Almighty God the same solemn oath our forebears prescribed nearly a century and three quarters ago. The world is very different now. For man holds in his mortal hands the power to abolish all forms of human poverty and all forms of human life. And yet the same revolutionary beliefs for which our forebears fought are still at issue around the globe—the belief that the rights of man come not from the generosity of the state but from the hand of God. We dare not forget today that we are the heirs of that first revolution. Let the word go forth from this time and place, to friend and foe alike, that the torch has been passed to a new generation of Americans—born in this century, tempered by war, disciplined by a hard and bitter peace, proud of our ancient heritage—and unwilling to witness or permit the slow undoing of those human rights to which this nation has always been committed, and to which we are committed today at home and around the world.",
+  "hypothesis_text": "Vice President Johnson, Mr. Speaker, Mr. Chief Justice, President Eisenhower, Vice President Nixon, President Truman, Reverend clergy, fellow citizens. We observe today not a victory of party but a celebration of freedom, symbolizing and end as well as a beginning, signifying renewal as well as change. For I have sworn before you and Almighty God, the same solemn oath, our forebears prescribed nearly a century and three quarters ago. The world is very different now. For man holds in his mortal hands the power to abolish all forms of human poverty and all forms of human life. And yet the same revolutionary belief for which our forebears fought our still at issue around the globe. The belief that the rights of man come not from the generosity of the state but from the hand of God. We dare not forget today that we are the heirs of that first revolution. Let the word go forth from this time and place to friend and foe like that the torch has been passed to a new generation of Americans born in this century, teped by war, disciplined by a hard and bitter peace, proud of our ancient heritage and unwilling to witness or permit the small undoing of those human rights till which this nation has always been committed and to which we are committed today and home and around the world.",
+  "scores": {
+    "word_errors": 8,
+    "reference_words": 230,
+    "wer": 0.034782608695652174,
+    "character_errors": 18,
+    "reference_characters_without_spaces": 1039,
+    "cer": 0.017324350336862367
+  },
+  "runtime": {
+    "wall_seconds": 8.568868971,
+    "real_time_factor": 0.06077212036170213,
+    "peak_child_rss_kib": 400240,
+    "runner": "GitHub-hosted ubuntu-24.04 x86_64; release; CPU; two inference threads"
+  },
+  "network_isolation": "isolated-linux-network-namespace",
+  "not_measured": [
+    "multilingual accuracy",
+    "timestamp accuracy against independently aligned boundaries",
+    "noise robustness",
+    "silence classification",
+    "physical audio devices"
+  ],
+  "provenance": {
+    "title": "JFK inaugural address.ogg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:JFK_inaugural_address.ogg?oldid=1302604457",
+    "original_recording_source": "John F. Kennedy Presidential Library & Museum",
+    "original_file_sha256": "a257580da6eda796ed1c703e545865005753f7cb20cc042e0db3c44de82274fc",
+    "rights": "Wikimedia Commons identifies this official U.S. government recording as public domain and marks it free of known copyright and neighboring-right restrictions (Public Domain Mark 1.0). The clip is a 141-second PCM conversion from the beginning of that recording.",
+    "conversion": "FFmpeg 7.1.5; -t 141 -ac 1 -ar 16000 -sample_fmt s16 -c:a pcm_s16le",
+    "derived_audio_sha256": "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c",
+    "transcript_source": "The corresponding speech text in the Commons file description page for the official archival recording; spelling and punctuation are retained from that transcript.",
+    "rights_note": "Wikimedia Commons identifies this official U.S. government recording as public domain and marks it free of known copyright and neighboring-right restrictions (Public Domain Mark 1.0). The clip is a 141-second PCM conversion from the beginning of that recording.",
+    "reference_note": "The local WAV fixture is distributed solely as a public-domain reproducibility sample; scoring normalizes case and punctuation, and ignores whitespace for CER.",
+    "limitations": [
+      "One English-language recording of a single speaker; not a representative multilingual or noise-robustness benchmark.",
+      "The 141-second duration includes natural pauses; this fixture does not provide independently aligned word timestamps.",
+      "The reference does not cover audience response or non-speech events after the selected excerpt."
+    ]
+  },
+  "workflow": {
+    "run_id": 46358188724,
+    "url": "https://github.com/ahmad-v/speech-studio/actions/runs/46358188724",
+    "job_id": 141647098643,
+    "source_commit": "b348c1a41c871e68f3c05b8f96f7482a8c7f63f6",
+    "runner": "GitHub-hosted ubuntu-24.04 x86_64",
+    "build_profile": "release CPU",
+    "inference_threads": 2,
+    "artifact_id": 15349765629,
+    "artifact_sha256": "f786fd7420bdce627c2dcbb5a842e490225ae676297ba61a743b5a09409b706e"
+  },
+  "offline_evidence": "Inference ran in a fresh Linux network namespace created by unshare --net, as the unprivileged runner UID/GID. strace followed the evaluator and ASR child; the trace contained no IPv4/IPv6 socket or network-address attempts. Build, model acquisition, and pack installation occurred before isolation.",
+  "limitations": [
+    "One English public-domain recording from one speaker is a reproducibility case, not representative accuracy evidence.",
+    "The reference transcript is associated with the archival recording; it is not an independently produced transcript.",
+    "No independently aligned word boundaries, multilingual accuracy, noise robustness, silence classification, or physical audio-device behavior was evaluated.",
+    "Hosted Linux x64 runtime and memory results do not represent other target architectures or user hardware."
+  ]
+}

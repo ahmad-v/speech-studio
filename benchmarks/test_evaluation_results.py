@@ -32,6 +32,21 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
         self.assertEqual(result["model"]["sha256"], "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f")
         self.assertEqual(result["workflow"]["run_id"], 46259404165)
 
+    def test_network_namespace_reference_records_installed_hash_and_actual_inference(self):
+        root = Path(__file__).parent
+        result = json.loads(
+            (root / "results/asr-whisper-tiny-en-jfk-141s-network-namespace-run46358188724.json").read_text()
+        )
+        self.assertEqual(result["workflow"]["run_id"], 46358188724)
+        self.assertEqual(result["network_isolation"], "isolated-linux-network-namespace")
+        self.assertEqual(result["model"]["installed_file_sha256"], result["model"]["sha256"])
+        self.assertEqual(result["audio"]["sha256"], "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c")
+        self.assertEqual(result["scores"]["word_errors"], 8)
+        self.assertEqual(result["scores"]["character_errors"], 18)
+        self.assertGreater(len(result["hypothesis_text"]), 100)
+        self.assertIn("no IPv4/IPv6 socket", result["offline_evidence"])
+        self.assertIn("not representative accuracy evidence", result["limitations"][0])
+
     def test_repeat_run_records_same_fixture_scores_and_distinct_runtime(self):
         root = Path(__file__).parent
         result = json.loads((root / "results/asr-whisper-tiny-en-jfk-141s-2026-11-29-run46262921545.json").read_text())
