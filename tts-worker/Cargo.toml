@@ -16,4 +16,3 @@ sherpa-onnx = { version = "=2.0.3", default-features = false, features = ["stati
 
 [dev-dependencies]
 tempfile = "=3.19.1"
-
