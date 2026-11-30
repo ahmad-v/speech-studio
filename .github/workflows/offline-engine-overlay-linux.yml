@@ -94,15 +94,18 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: |
           set -euo pipefail
-          cargo tree --locked --no-default-features --features asr,tts -e normal > "$RUNNER_TEMP/host-dependencies.txt"
-          if grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-dependencies.txt"; then
-            echo 'Sherpa must remain outside the combined ASR application dependency graph' >&2
-            cat "$RUNNER_TEMP/host-dependencies.txt" >&2
+          cargo tree --locked --no-default-features --features gui,audio-playback,asr,translation,tts -e normal > "$RUNNER_TEMP/host-tts-isolated-dependencies.txt"
+          if grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-tts-isolated-dependencies.txt"; then
+            echo 'Sherpa TTS must not be linked into the ASR application graph' >&2
+            cat "$RUNNER_TEMP/host-tts-isolated-dependencies.txt" >&2
             exit 1
           fi
+          cargo tree --locked --no-default-features --features gui,audio-playback,asr,diarization,translation,tts -e normal > "$RUNNER_TEMP/host-dependencies.txt"
+          grep -q 'whisper-rs' "$RUNNER_TEMP/host-dependencies.txt"
+          grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-dependencies.txt"
           cargo tree --locked --package speech-studio-tts-worker -e normal > "$RUNNER_TEMP/worker-dependencies.txt"
           grep -q 'sherpa-onnx' "$RUNNER_TEMP/worker-dependencies.txt"
-          cargo build --locked --release --no-default-features --features asr,tts --bin speech-studio -j 2
+          cargo build --locked --release --no-default-features --features gui,audio-playback,asr,diarization,translation,tts --bin speech-studio -j 2
           cargo build --locked --release --package speech-studio-tts-worker -j 2
           ldd target/release/speech-studio | tee "$RUNNER_TEMP/app-dependencies.txt"
           ldd target/release/speech-studio-tts-worker | tee "$RUNNER_TEMP/worker-dependencies.txt"
