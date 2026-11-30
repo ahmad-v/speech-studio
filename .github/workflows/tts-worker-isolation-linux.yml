@@ -5,6 +5,7 @@ on:
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'src/tts.rs'
       - 'src/tts_process.rs'
       - 'src/tts_engine.rs'
       - 'src/lib.rs'
