@@ -83,11 +83,23 @@ def scores(reference: str, hypothesis: str) -> dict[str, float | int]:
     }
 
 
-def evaluate(binary: Path, audio: Path, output: Path) -> dict:
+def verify_installed_model(binary: Path, manifest: dict) -> tuple[Path, str]:
+    """Verify the application-relative model before recording inference evidence."""
+    model_path = binary.resolve().parent / "engines" / manifest["id"] / manifest["file"]
+    if model_path.stat().st_size != manifest["bytes"]:
+        raise ValueError("Installed model size does not match the pinned manifest")
+    digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    if digest != manifest["sha256"]:
+        raise ValueError("Installed model SHA-256 does not match the pinned manifest")
+    return model_path, digest
+
+
+def evaluate(binary: Path, audio: Path, output: Path, network_isolation: str) -> dict:
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite benchmark output: {output}")
     manifest = json.loads(MODEL_MANIFEST.read_text(encoding="utf-8"))
     fixture = json.loads(REFERENCE_MANIFEST.read_text(encoding="utf-8"))
+    model_path, model_digest = verify_installed_model(binary, manifest)
     digest = hashlib.sha256(audio.read_bytes()).hexdigest()
     if digest != fixture["audio_sha256"]:
         raise ValueError("Reference audio does not match its pinned SHA-256")
@@ -132,6 +144,8 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
             "id": manifest["id"],
             "source_revision": manifest["source_revision"],
             "sha256": manifest["sha256"],
+            "installed_file_sha256": model_digest,
+            "bytes": model_path.stat().st_size,
             "license": manifest["license"],
         },
         "audio": {
@@ -150,6 +164,7 @@ def evaluate(binary: Path, audio: Path, output: Path) -> dict:
             "peak_child_rss_kib": peak_rss_kib,
             "runner": "GitHub-hosted ubuntu-24.04 x86_64; release; CPU; two inference threads",
         },
+        "network_isolation": network_isolation,
         "not_measured": [
             "multilingual accuracy",
             "timestamp accuracy against independently aligned boundaries",
@@ -177,9 +192,15 @@ def main() -> int:
     parser.add_argument("binary", type=Path)
     parser.add_argument("audio", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--network-isolation",
+        choices=("syscall-traced-no-ip-attempts", "isolated-linux-network-namespace"),
+        default="syscall-traced-no-ip-attempts",
+        help="Describe the external isolation applied by the caller; this script does not enforce it",
+    )
     args = parser.parse_args()
     try:
-        record = evaluate(args.binary, args.audio, args.output)
+        record = evaluate(args.binary, args.audio, args.output, args.network_isolation)
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
         print(f"ASR reference evaluation failed: {error}", file=sys.stderr)
         return 1
