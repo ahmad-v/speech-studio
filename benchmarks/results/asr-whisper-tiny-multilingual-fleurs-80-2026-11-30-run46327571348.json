@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "evaluation": "pinned_multilingual_reference_sample",
+  "workflow": {
+    "id": 46327571348,
+    "url": "https://github.com/ahmad-v/speech-studio/actions/runs/46327571348",
+    "source_commit": "0caf7a50a9d7b2f521c75ad8d96afc5ec54822d8",
+    "artifact_id": 15335939601,
+    "artifact_sha256": "57b0aed3ebaa1d2b0c33fd2f3324b404dcbb4628c0ada17d09d60b0f3ae6d653",
+    "artifact_retention_expires_at": "2026-12-30T00:22:12Z"
+  },
+  "model": {
+    "id": "whisper-tiny-multilingual",
+    "family": "Whisper Tiny multilingual",
+    "source_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+    "license": "MIT"
+  },
+  "dataset": {
+    "id": "google/fleurs",
+    "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+    "split": "dev",
+    "license": "CC-BY-4.0",
+    "reference_manifest": "benchmarks/fixtures/fleurs-multilingual-v2.json",
+    "selection": "First 20 valid records in pinned dev.tsv row order for each locale; deterministic and fixed before model inference.",
+    "audio_normalization": "Validated RIFF/WAVE and normalized to 16 kHz mono PCM16; source member and normalized audio hashes are in the workflow artifact."
+  },
+  "execution": {
+    "platform": "Linux x64, GitHub-hosted ubuntu-24.04",
+    "build": "release CPU inference, two threads",
+    "network": "strace network syscall tracing observed no IPv4/IPv6 operations",
+    "normalization": "NFC Unicode case-fold; words are Unicode alphanumeric runs; CER excludes whitespace and punctuation.",
+    "memory_sampling": "/proc VmRSS sampled per inference at 50 ms; short peaks may be missed.",
+    "sample_audio_or_transcripts_uploaded": false
+  },
+  "languages": {
+    "de_de": {
+      "language": "German",
+      "samples": 20,
+      "word_errors": 88,
+      "reference_words": 371,
+      "wer": 0.2371967654986523,
+      "character_errors": 171,
+      "reference_characters_without_spaces": 2138,
+      "cer": 0.07998129092609915,
+      "audio_seconds": 228.72,
+      "inference_seconds": 39.917578724000094,
+      "real_time_factor": 0.17452596504022427,
+      "maximum_sampled_rss_kib": 297536
+    },
+    "es_419": {
+      "language": "Latin American Spanish",
+      "samples": 20,
+      "word_errors": 85,
+      "reference_words": 491,
+      "wer": 0.17311608961303462,
+      "character_errors": 133,
+      "reference_characters_without_spaces": 2466,
+      "cer": 0.05393349553933496,
+      "audio_seconds": 235.02,
+      "inference_seconds": 40.010145271999875,
+      "real_time_factor": 0.17024144869372765,
+      "maximum_sampled_rss_kib": 296988
+    },
+    "fr_fr": {
+      "language": "French",
+      "samples": 20,
+      "word_errors": 207,
+      "reference_words": 475,
+      "wer": 0.4357894736842105,
+      "character_errors": 389,
+      "reference_characters_without_spaces": 2387,
+      "cer": 0.16296606619187265,
+      "audio_seconds": 187.2,
+      "inference_seconds": 40.15114674599997,
+      "real_time_factor": 0.2144826215064101,
+      "maximum_sampled_rss_kib": 296896
+    },
+    "it_it": {
+      "language": "Italian",
+      "samples": 20,
+      "word_errors": 172,
+      "reference_words": 512,
+      "wer": 0.3359375,
+      "character_errors": 282,
+      "reference_characters_without_spaces": 2658,
+      "cer": 0.10609480812641084,
+      "audio_seconds": 316.86,
+      "inference_seconds": 40.60690420100002,
+      "real_time_factor": 0.1281540876128259,
+      "maximum_sampled_rss_kib": 297936
+    }
+  },
+  "not_measured": [
+    "Language-identification accuracy (CLI does not expose a detected-language field)",
+    "Timestamp accuracy (FLEURS references have no independent word alignments)",
+    "Noise or silence robustness",
+    "Individual speaker diversity/identity",
+    "Physical playback/recording device behavior",
+    "Other target architecture performance"
+  ],
+  "limitations": [
+    "These 80 deterministic records are controlled read speech and are not a randomized or population-representative sample.",
+    "FLEURS does not identify speaker identities, so speaker diversity is unknown.",
+    "Do not collapse the per-language values into a broad single accuracy claim.",
+    "Sampled RSS can miss short peaks; runtimes are specific to this hosted Linux x64 runner.",
+    "The audio and per-sample reference/hypothesis record remain in the time-limited workflow artifact; audio was not uploaded."
+  ]
+}
