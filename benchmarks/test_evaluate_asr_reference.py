@@ -1,10 +1,17 @@
 import hashlib
 import json
+import tempfile
 import unittest
 import wave
 from pathlib import Path
 
-from evaluate_asr_reference import REFERENCE_MANIFEST, normalize_words, scores, transcript_text
+from evaluate_asr_reference import (
+    REFERENCE_MANIFEST,
+    normalize_words,
+    scores,
+    transcript_text,
+    verify_installed_model,
+)
 
 
 class AsrReferenceMetricTests(unittest.TestCase):
@@ -57,6 +64,33 @@ class AsrReferenceMetricTests(unittest.TestCase):
             self.assertEqual(sample.getnchannels(), manifest["channels"])
             self.assertEqual(sample.getnframes() / sample.getframerate(), manifest["duration_seconds"])
         self.assertGreater(len(normalize_words(manifest["reference_text"])), 150)
+
+    def test_installed_model_is_hash_and_size_verified_relative_to_executable(self):
+        with tempfile.TemporaryDirectory(prefix="asr-model-evidence-") as directory:
+            app = Path(directory)
+            binary = app / "speech-studio"
+            binary.touch()
+            model_dir = app / "engines" / "whisper-tiny-en"
+            model_dir.mkdir(parents=True)
+            model = model_dir / "model.bin"
+            model.write_bytes(b"known-model-bytes")
+            manifest = {
+                "id": "whisper-tiny-en",
+                "file": "model.bin",
+                "bytes": len(b"known-model-bytes"),
+                "sha256": hashlib.sha256(b"known-model-bytes").hexdigest(),
+            }
+            verified_path, digest = verify_installed_model(binary, manifest)
+            self.assertEqual(verified_path, model)
+            self.assertEqual(digest, manifest["sha256"])
+
+            model.write_bytes(b"tampered-model-bytes")
+            with self.assertRaisesRegex(ValueError, "size"):
+                verify_installed_model(binary, manifest)
+
+            model.write_bytes(b"known-model-datas")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                verify_installed_model(binary, manifest)
 
 
 if __name__ == "__main__":

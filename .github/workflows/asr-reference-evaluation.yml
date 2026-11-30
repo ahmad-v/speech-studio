@@ -88,17 +88,31 @@ jobs:
           cp packaging/whisper-model/manifest.json dist/asr-reference/model-manifest.json
           cp benchmarks/fixtures/jfk-inaugural-first-141s.json dist/asr-reference/reference-manifest.json
 
-      - name: Measure WER, CER, wall time, memory and offline network calls
+      - name: Measure WER, CER, wall time, memory and network-isolated inference
         run: |
-          strace -f -e trace=network -o dist/asr-reference/network.trace \
-            python3 benchmarks/evaluate_asr_reference.py \
-              "$RUNNER_TEMP/asr-reference-app/speech-studio" \
-              benchmarks/fixtures/jfk-inaugural-first-141s.wav \
-              dist/asr-reference/metrics.json
+          # Build/download occurred above, before isolation. Inference now runs
+          # inside a fresh Linux network namespace with no external interface.
+          # setpriv returns execution to the unprivileged runner UID/GID.
+          sudo unshare --net -- setpriv \
+            --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -e trace=network -o dist/asr-reference/network.trace \
+              python3 benchmarks/evaluate_asr_reference.py \
+                "$RUNNER_TEMP/asr-reference-app/speech-studio" \
+                benchmarks/fixtures/jfk-inaugural-first-141s.wav \
+                dist/asr-reference/metrics.json \
+                --network-isolation isolated-linux-network-namespace
           if grep -E 'AF_INET|AF_INET6|sin_port|sin6_port' dist/asr-reference/network.trace; then
             echo 'Inference attempted an IP network operation' >&2
             exit 1
           fi
+          python3 - <<'PY'
+          import json
+          record = json.load(open('dist/asr-reference/metrics.json', encoding='utf-8'))
+          assert record['network_isolation'] == 'isolated-linux-network-namespace'
+          assert record['model']['installed_file_sha256'] == record['model']['sha256']
+          assert len(record['hypothesis_text']) > 100
+          print('Confirmed pinned model hash, representative transcript, and isolated namespace evidence')
+          PY
           cat dist/asr-reference/metrics.json
 
       - name: Upload metrics and verification artifacts
