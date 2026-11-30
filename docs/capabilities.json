@@ -198,6 +198,15 @@
       "fixture_status": "Offline application-relative English inference has a prior Linux x64 smoke; ASR-enabled optional build and tests passed five-target CI at prior validated source; model distribution verifies/install-tests the English and multilingual packs. The pinned multilingual Tiny model passed an 80-record Linux x64 FLEURS run (20 deterministic German/French/Italian/Latin American Spanish samples each), recording per-language WER/CER, runtime and sampled RSS in workflow 46327571348; no IP network calls were observed. This is controlled read-speech evidence, not population-representative accuracy; language-identification, timestamp, noise/silence, other-target inference and package lifecycle remain unverified."
     },
     {
+      "operation": "detect-language",
+      "description": "Native Whisper multilingual language identification using the pinned Tiny model's PCM-to-mel and lang_detect APIs without transcription; returns a detected code and uncalibrated model score",
+      "status": "implemented-unverified",
+      "targets": [
+        "x86_64-unknown-linux-gnu"
+      ],
+      "fixture_status": "Uses the exact-version WhisperState::pcm_to_mel + lang_detect API; dedicated 80-utterance FLEURS evaluation and hosted workflow are added, but no inference result has been claimed."
+    },
+    {
       "operation": "translate-to-english",
       "description": "Experimental offline speech-audio translation to English using the private multilingual Whisper Tiny model; not general text or multilingual translation",
       "status": "implemented-unverified",

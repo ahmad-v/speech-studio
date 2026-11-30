@@ -1,0 +1,126 @@
+name: Offline ASR language identification reference
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: asr-language-identification-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  language-identification:
+    name: Whisper Tiny FLEURS language ID (Linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install native ASR build and network tracing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake libclang-dev strace util-linux
+
+      - name: Configure portable Whisper CPU kernels
+        run: echo "CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" >> "$GITHUB_ENV"
+
+      - name: Download, verify, and assemble the pinned multilingual model pack
+        run: python3 packaging/create_whisper_model_packs.py "$RUNNER_TEMP/asr-model-packs" --model-id whisper-tiny-multilingual
+
+      - name: Download and verify pinned FLEURS references
+        run: |
+          python3 benchmarks/prepare_fleurs_multilingual.py "$RUNNER_TEMP/fleurs-language-id"
+          python3 - "$RUNNER_TEMP/fleurs-language-id/prepared-reference-manifest.json" <<'PY'
+          import json, sys
+          prepared = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert prepared["dataset_revision"] == "70bb2e84b976b7e960aa89f1c648e09c59f894dd"
+          assert len(prepared["samples"]) == 80
+          locales = {"de_de", "es_419", "fr_fr", "it_it"}
+          assert {sample["locale"] for sample in prepared["samples"]} == locales
+          assert all(sum(sample["locale"] == locale for sample in prepared["samples"]) == 20 for locale in locales)
+          print("Verified 20 deterministic, independently locale-labeled FLEURS utterances per language.")
+          PY
+
+      - name: Cache locked ASR compilation
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: speech-asr-language-id-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.github/cmake/ggml-portable.cmake') }}-release
+          restore-keys: |
+            speech-asr-language-id-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Invalidate cached Whisper native build
+        run: |
+          shopt -s nullglob
+          generated=(target/release/build/whisper-rs-sys-* target/release/.fingerprint/whisper-rs-sys-* target/release/deps/whisper_rs_sys-*)
+          if ((${#generated[@]} > 0)); then rm -rf -- "${generated[@]}"; fi
+          echo "Removed ${#generated[@]} generated Whisper cache entries before configuring portable kernels."
+
+      - name: Build CPU-only application with ASR language detection
+        env:
+          CARGO_BUILD_JOBS: 2
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: |
+          cargo build --locked --release --no-default-features --features asr --bin speech-studio -j 2 -vv 2>&1 | tee "$RUNNER_TEMP/language-id-build.log"
+          grep -F -- "-DCMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" "$RUNNER_TEMP/language-id-build.log"
+
+      - name: Install hash-verified multilingual model beside application
+        run: |
+          app="$RUNNER_TEMP/asr-language-id-app"
+          mkdir -p "$app"
+          cp target/release/speech-studio "$app/speech-studio"
+          python3 packaging/install_whisper_model_pack.py \
+            "$RUNNER_TEMP/asr-model-packs/whisper-tiny-multilingual.zip" \
+            "$app" --model-id whisper-tiny-multilingual
+
+      - name: Measure per-language identification in an isolated namespace
+        run: |
+          mkdir -p dist/asr-language-id
+          cp packaging/whisper-model/manifest-multilingual.json dist/asr-language-id/model-manifest.json
+          cp benchmarks/fixtures/fleurs-multilingual-v2.json dist/asr-language-id/reference-source-manifest.json
+          sudo unshare --net -- setpriv \
+            --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -e trace=network -o "$RUNNER_TEMP/language-id-network.trace" \
+              python3 benchmarks/evaluate_language_identification.py \
+                "$RUNNER_TEMP/asr-language-id-app/speech-studio" \
+                "$RUNNER_TEMP/fleurs-language-id/prepared-reference-manifest.json" \
+                dist/asr-language-id/metrics.json
+          python3 benchmarks/verify_language_id_network_trace.py \
+            dist/asr-language-id/metrics.json "$RUNNER_TEMP/language-id-network.trace"
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          record=json.load(open('dist/asr-language-id/metrics.json', encoding='utf-8'))
+          assert record['transcription_ran'] is False
+          assert record['network_isolation']['ip_network_syscalls_observed'] is False
+          print('# Whisper language identification on FLEURS')
+          print(f"Model `{record['model']['id']}`, SHA-256 `{record['model']['sha256']}`")
+          print(f"FLEURS `{record['dataset']['revision']}` (CC BY 4.0); {record['sample_count']} utterances; network namespace isolated")
+          print(f"Overall accuracy: {record['correct_count']}/{record['sample_count']} ({record['accuracy']:.2%})")
+          print('\n| FLEURS locale | Expected code | Correct / samples | Accuracy | Mean top score | Mean seconds | Max sampled RSS KiB |')
+          print('|---|---|---:|---:|---:|---:|---:|')
+          for locale, metrics in sorted(record['languages'].items()):
+              print(f"| {locale} | {metrics['expected_language_code']} | {metrics['correct_count']} / {metrics['sample_count']} | {metrics['accuracy']:.2%} | {metrics['mean_top_language_score']:.4f} | {metrics['mean_wall_seconds_per_utterance']:.3f} | {metrics['maximum_sampled_process_rss_kib']} |")
+          print('\nConfusion matrix rows are expected codes; columns are detected codes:')
+          print('```json\n' + json.dumps(record['confusion_matrix'], indent=2) + '\n```')
+          print('Controlled read-speech evidence for this sample only; it does not establish broad language or speaker coverage.')
+          PY
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: speech-studio-whisper-language-identification-fleurs-linux-x64
+          path: dist/asr-language-id/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
