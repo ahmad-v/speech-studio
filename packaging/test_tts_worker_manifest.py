@@ -41,8 +41,51 @@ class WorkerManifestTests(unittest.TestCase):
             pack = app / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
             pack.mkdir(parents=True)
             (pack / "manifest.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "identity or engine version"):
+                module.build(app, worker, include_diarization=True)
+            self._write_valid_diarization_pack(pack)
             record = json.loads(module.build(app, worker, include_diarization=True).read_text())
             self.assertEqual(len(record["engines"][0]["capabilities"]), 2)
+
+    def test_diarization_capability_rejects_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            worker = app / "worker"
+            worker.write_bytes(b"worker fixture")
+            worker.chmod(0o755)
+            pack = app / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
+            pack.mkdir(parents=True)
+            self._write_valid_diarization_pack(pack)
+            (pack / "speaker-embedding.onnx").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                module.build(app, worker, include_diarization=True)
+
+    @staticmethod
+    def _write_valid_diarization_pack(pack):
+        names = [
+            "segmentation.int8.onnx",
+            "speaker-embedding.onnx",
+            "LICENSE-pyannote-MIT",
+            "LICENSE-3dspeaker-Apache-2.0",
+            "MODEL-CARD.md",
+        ]
+        records = []
+        for index, name in enumerate(names):
+            content = f"asset-{index}".encode()
+            (pack / name).write_bytes(content)
+            records.append({
+                "name": name,
+                "size_bytes": len(content),
+                "sha256": hashlib.sha256(content).hexdigest(),
+            })
+        (pack / "manifest.json").write_text(json.dumps({
+            "schema_version": 1,
+            "id": "speaker-diarization-pyannote3-3dspeaker-v1",
+            "engine": "sherpa-onnx",
+            "engine_version": "2.0.3",
+            "files": records,
+        }))
 
     def test_refuses_existing_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
