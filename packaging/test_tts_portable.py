@@ -39,7 +39,9 @@ class TtsPortableTests(unittest.TestCase):
     def test_all_voices_generate_bounded_wav_and_preserve_existing_output(self):
         with mock.patch.object(portable.subprocess, "run", side_effect=self.run_command), \
              contextlib.redirect_stdout(io.StringIO()) as captured:
-            portable.verify_tts_portable_pack("speech-studio", self.root)
+            result = portable.verify_tts_portable_pack(
+                "speech-studio", self.root, "x86_64-unknown-linux-gnu"
+            )
 
         self.assertEqual(len(self.calls), 10)  # verify, eight voices, collision check
         synthesis_calls = [call for call in self.calls if "synthesize-speech" in call]
@@ -48,7 +50,19 @@ class TtsPortableTests(unittest.TestCase):
                          {"Jasper", "Bella", "Bruno", "Luna", "Hugo", "Rosie", "Leo", "Kiki"})
         report = __import__("json").loads(captured.getvalue())
         self.assertEqual(len(report["voices"]), 8)
+        self.assertEqual(report["target"], "x86_64-unknown-linux-gnu")
+        self.assertEqual(report["model_revision"], portable.TTS_MANIFEST["model_revision"])
         self.assertEqual(report["existing_output_preservation"], "passed")
+        self.assertEqual(result, report)
+        self.assertIn("not evaluated", report["audio_quality"])
+        self.assertIn(
+            report["memory_measurement"],
+            (
+                "Python RUSAGE_CHILDREN maximum RSS across reaped CLI child processes; "
+                "Linux values converted from KiB where needed; not a sampled process-tree bound",
+                "not available on this host",
+            ),
+        )
         self.assertTrue(all(item["audio_duration_seconds"] == 0.001 for item in report["voices"]))
 
     def test_rejects_invalid_wav_properties(self):
@@ -65,7 +79,9 @@ class TtsPortableTests(unittest.TestCase):
 
         with mock.patch.object(portable.subprocess, "run", side_effect=invalid_wav):
             with self.assertRaisesRegex(SystemExit, "unexpected WAV format"):
-                portable.verify_tts_portable_pack("speech-studio", self.root)
+                portable.verify_tts_portable_pack(
+                    "speech-studio", self.root, "x86_64-unknown-linux-gnu"
+                )
 
     def test_five_target_pack_evidence_preserves_verification_limits(self):
         evidence = Path(__file__).parent / "evidence" / "tts-five-target-offline-pack-run46290724177.json"
