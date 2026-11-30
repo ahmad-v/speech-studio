@@ -4376,6 +4376,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "sherpa-onnx",
+ "speech-studio",
  "tempfile",
 ]
 

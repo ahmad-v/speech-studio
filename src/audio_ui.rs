@@ -1596,7 +1596,8 @@ fn diarization_task(path: PathBuf, cues: Vec<Segment>, job: Job) -> Task<Message
     Task::perform(
         async move {
             thread::spawn(move || {
-                crate::diarization::diarize_cues(&path, &cues, &job).map_err(|error| error.message)
+                crate::diarization_worker::diarize_cues(&path, &cues, &job)
+                    .map_err(|error| error.message)
             })
             .join()
             .unwrap_or_else(|_| {

@@ -1,4 +1,4 @@
-name: Isolated Sherpa TTS worker (Linux x64)
+name: Isolated combined speech engines (Linux)
 
 on:
   pull_request:
@@ -8,12 +8,27 @@ on:
       - 'src/tts.rs'
       - 'src/tts_process.rs'
       - 'src/tts_engine.rs'
+      - 'src/diarization.rs'
+      - 'src/diarization_worker.rs'
       - 'src/lib.rs'
       - 'tts-worker/**'
       - 'packaging/tts_worker_manifest.py'
       - 'packaging/test_tts_worker_manifest.py'
+      - 'packaging/diarization/**'
+      - 'packaging/diarization_pack.py'
+      - 'packaging/translation-model/**'
+      - 'packaging/translation_model_pack.py'
+      - 'src/translation.rs'
       - '.github/workflows/tts-worker-isolation-linux.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: Native Linux target for combined offline inference
+        type: choice
+        required: true
+        options:
+          - linux-x64
+          - linux-arm64
 
 permissions:
   contents: read
@@ -23,12 +38,12 @@ defaults:
     shell: bash
 
 concurrency:
-  group: tts-worker-isolation-${{ github.ref }}
+  group: tts-worker-isolation-${{ github.ref }}-${{ inputs.target || 'linux-x64' }}
   cancel-in-progress: false
 
 jobs:
-  linux-x64:
-    name: Combined ASR application + isolated TTS worker (Linux x64)
+  prepare-model-packs:
+    name: Prepare verified portable engine and model packs
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -36,8 +51,73 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned translation conversion tools
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            -r packaging/translation-conversion-requirements.txt
+
+      - name: Build pinned offline model packs
+        run: |
+          set -euo pipefail
+          python3 packaging/create_whisper_model_packs.py "$RUNNER_TEMP/asr-model-packs" --model-id whisper-tiny-en
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/kitten.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict.dict" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict-license" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/LICENSE
+          python3 packaging/tts_model_pack.py "$RUNNER_TEMP/kitten.tar.bz2" "$RUNNER_TEMP/cmudict.dict" "$RUNNER_TEMP/cmudict-license" "$RUNNER_TEMP/tts-pack"
+          python3 packaging/translation_model_pack.py assemble "$RUNNER_TEMP/opus-mt-en-fr.zip"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/segmentation.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/speaker-embedding.onnx" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
+          python3 packaging/diarization_pack.py "$RUNNER_TEMP/segmentation.tar.bz2" "$RUNNER_TEMP/speaker-embedding.onnx" "$RUNNER_TEMP/diarization-pack"
+
+      - name: Upload hash-verified platform-independent packs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: speech-studio-combined-model-packs
+          path: |
+            ${{ runner.temp }}/asr-model-packs/whisper-tiny-en.zip
+            ${{ runner.temp }}/tts-pack/
+            ${{ runner.temp }}/opus-mt-en-fr.zip
+            ${{ runner.temp }}/diarization-pack/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  combined-inference:
+    name: Combined ASR, TTS, translation and diarization (${{ matrix.label }})
+    needs: prepare-model-packs
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The selected inference runner is always a single native target.
+        # Model conversion stays on x64 because the pinned torch 2.5.1+cpu
+        # conversion wheel is unavailable for Linux ARM64.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"label":"linux-x64","runner":"ubuntu-24.04","arch":"X64"}]' || inputs.target == 'linux-arm64' && '[{"label":"linux-arm64","runner":"ubuntu-24.04-arm","arch":"ARM64"}]' || '[{"label":"linux-x64","runner":"ubuntu-24.04","arch":"X64"}]') }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Verify native runner architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: test "$RUNNER_ARCH" = "$EXPECTED_ARCH"
+
       - name: Install native tools
-        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev strace
+        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev strace espeak-ng ffmpeg
+
+      - name: Download verified portable model packs
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: speech-studio-combined-model-packs
+          path: ${{ runner.temp }}/pack-inputs
 
       - name: Configure portable Whisper CPU kernels
         run: echo "CMAKE_TOOLCHAIN_FILE=${GITHUB_WORKSPACE}/.github/cmake/ggml-portable.cmake" >> "$GITHUB_ENV"
@@ -53,22 +133,15 @@ jobs:
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock') }}-tts-worker-isolation-release
           restore-keys: cargo-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Build pinned offline model packs
-        run: |
-          set -euo pipefail
-          python3 packaging/create_whisper_model_packs.py "$RUNNER_TEMP/asr-model-packs" --model-id whisper-tiny-en
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/kitten.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict.dict" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict-license" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/LICENSE
-          python3 packaging/tts_model_pack.py "$RUNNER_TEMP/kitten.tar.bz2" "$RUNNER_TEMP/cmudict.dict" "$RUNNER_TEMP/cmudict-license" "$RUNNER_TEMP/tts-pack"
-
       - name: Build combined ASR application and separate Sherpa worker
         env:
           CARGO_BUILD_JOBS: 2
           CARGO_PROFILE_RELEASE_STRIP: symbols
         run: |
           set -euo pipefail
-          cargo tree --locked --no-default-features --features asr,tts -e normal > "$RUNNER_TEMP/host-dependencies.txt"
+          cargo tree --locked --no-default-features --features asr,tts,translation,diarization -e normal > "$RUNNER_TEMP/host-dependencies.txt"
+          grep -q 'whisper-rs' "$RUNNER_TEMP/host-dependencies.txt"
+          grep -q 'candle-transformers' "$RUNNER_TEMP/host-dependencies.txt"
           if grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-dependencies.txt"; then
             echo 'Sherpa must not be in the combined ASR+TTS host dependency graph' >&2
             cat "$RUNNER_TEMP/host-dependencies.txt" >&2
@@ -76,8 +149,13 @@ jobs:
           fi
           cargo tree --locked --package speech-studio-tts-worker -e normal > "$RUNNER_TEMP/worker-dependencies.txt"
           grep -q 'sherpa-onnx' "$RUNNER_TEMP/worker-dependencies.txt"
-          cargo build --locked --release --no-default-features --features asr,tts --bin speech-studio -j 2
+          if grep -q 'whisper-rs' "$RUNNER_TEMP/worker-dependencies.txt"; then
+            echo 'Sherpa worker must not link Whisper' >&2
+            exit 1
+          fi
+          cargo build --locked --release --no-default-features --features asr,tts,translation,diarization --bin speech-studio -j 2
           cargo build --locked --release --package speech-studio-tts-worker -j 2
+          cargo test --locked --release --no-run --no-default-features --features asr,tts,translation,diarization --test combined_installed_engines -j 2
           ldd target/release/speech-studio | tee "$RUNNER_TEMP/host-ldd.txt"
           ldd target/release/speech-studio-tts-worker | tee "$RUNNER_TEMP/worker-ldd.txt"
           ! grep -q 'not found' "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt"
@@ -89,19 +167,37 @@ jobs:
           mkdir -p "$app"
           install -m 755 target/release/speech-studio "$app/speech-studio"
           install -m 755 target/release/speech-studio-tts-worker "$app/speech-studio-tts-worker"
-          python3 packaging/install_whisper_model_pack.py "$RUNNER_TEMP/asr-model-packs/whisper-tiny-en.zip" "$app" --model-id whisper-tiny-en
+          python3 packaging/install_whisper_model_pack.py "$RUNNER_TEMP/pack-inputs/asr-model-packs/whisper-tiny-en.zip" "$app" --model-id whisper-tiny-en
+          python3 packaging/translation_model_pack.py install "$RUNNER_TEMP/pack-inputs/opus-mt-en-fr.zip" "$app"
           mkdir -p "$app/engines"
-          cp -R "$RUNNER_TEMP/tts-pack/engines/tts-en-us-kitten-nano-v0_8-int8" "$app/engines/"
-          python3 packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker"
+          cp -R "$RUNNER_TEMP/pack-inputs/tts-pack/engines/tts-en-us-kitten-nano-v0_8-int8" "$app/engines/"
+          cp -R "$RUNNER_TEMP/pack-inputs/diarization-pack/engines/speaker-diarization-pyannote3-3dspeaker-v1" "$app/engines/"
+          python3 packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker" --include-diarization
           python3 packaging/test_tts_worker_manifest.py
-          du -sb "$app" | tee "$RUNNER_TEMP/app-size.txt"
+          test_binary=$(find target/release/deps -maxdepth 1 -type f -name 'combined_installed_engines-*' -perm -u+x -print -quit)
+          test -n "$test_binary"
+          install -m 755 "$test_binary" "$app/combined-installed-engines"
+          du -sb --exclude=combined-installed-engines "$app" | tee "$RUNNER_TEMP/app-size.txt"
+          stat -c '%s' "$app/combined-installed-engines" > "$RUNNER_TEMP/combined-test-binary-size.txt"
           sha256sum "$app/speech-studio" "$app/speech-studio-tts-worker" > "$RUNNER_TEMP/binary-hashes.txt"
 
-      - name: Verify ASR and isolated TTS under network denial
+      - name: Verify combined inference in one host process under network denial
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/isolated-speech-app"
           mkdir -p dist/tts-worker
+          espeak-ng -v en-us+m1 -w "$RUNNER_TEMP/speaker-a.wav" 'The first speaker is describing an isolated inference test.'
+          espeak-ng -v en+f2 -w "$RUNNER_TEMP/speaker-b.wav" 'The second speaker replies in the same recording.'
+          ffmpeg -v error -y -i "$RUNNER_TEMP/speaker-a.wav" -i "$RUNNER_TEMP/speaker-b.wav" \
+            -filter_complex '[0:a][1:a]concat=n=2:v=0:a=1[out]' -map '[out]' \
+            -ar 16000 -ac 1 -c:a pcm_s16le "$RUNNER_TEMP/two-speaker.wav"
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            env SPEECH_COMBINED_ASR_FIXTURE=benchmarks/fixtures/jfk-inaugural-first-141s.wav \
+              SPEECH_COMBINED_DIARIZATION_FIXTURE="$RUNNER_TEMP/two-speaker.wav" \
+              strace -f -qq -e trace=network -o dist/tts-worker/combined-process-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/combined-installed-engines" --ignored --nocapture
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/combined-process-network.trace; then exit 1; fi
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
             strace -f -qq -e trace=network -o dist/tts-worker/asr-network.trace \
               python3 benchmarks/evaluate_asr_reference.py \
@@ -129,15 +225,67 @@ jobs:
           json.dump(result, open(report, "w"), indent=2)
           print(json.dumps(result, indent=2))
           PY
-          cp "$RUNNER_TEMP/app-size.txt" "$RUNNER_TEMP/binary-hashes.txt" "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt" "$RUNNER_TEMP/host-dependencies.txt" "$RUNNER_TEMP/worker-dependencies.txt" dist/tts-worker/
+          repeated_output="$RUNNER_TEMP/isolated-tts-second.wav"
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/tts-second-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli synthesize-speech "" "$repeated_output" \
+                '{"text":"A second request checks repeated worker startup and cleanup.","voice":"Jasper","speed":1.0}'
+          test -s "$repeated_output"
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/tts-second-network.trace; then exit 1; fi
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/diarization-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli verify-diarization-pack '' ''
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/diarization-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli diarize-speakers "$RUNNER_TEMP/two-speaker.wav" "$RUNNER_TEMP/turns.json" ''
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/diarization-network.trace; then exit 1; fi
+          python3 - "$RUNNER_TEMP/turns.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          assert data['schema_version'] == 1
+          assert 1 <= data['speaker_count'] <= 100
+          assert data['turns']
+          assert all(0 <= turn['speaker_index'] < data['speaker_count'] for turn in data['turns'])
+          print(f"Isolated Sherpa worker returned {len(data['turns'])} speaker turns")
+          PY
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/diarization-second-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli diarize-speakers \
+                  "$RUNNER_TEMP/two-speaker.wav" "$RUNNER_TEMP/turns-second.json" ''
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/diarization-second-network.trace; then exit 1; fi
+          python3 - "$RUNNER_TEMP/turns-second.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          assert data['schema_version'] == 1 and data['turns']
+          print(f"Repeated worker lifecycle returned {len(data['turns'])} turns")
+          PY
+          printf 'Good morning.\n' > "$RUNNER_TEMP/translation-source.txt"
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/translation-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli verify-translation-pack '' '' ''
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            strace -f -qq -e trace=network -o dist/tts-worker/translation-inference-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/speech-studio" --cli translate-text-en-fr \
+                  "$RUNNER_TEMP/translation-source.txt" "$RUNNER_TEMP/translation-result.txt" ''
+          grep -qi 'bonjour' "$RUNNER_TEMP/translation-result.txt"
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/translation-network.trace dist/tts-worker/translation-inference-network.trace; then exit 1; fi
+          cp "$RUNNER_TEMP/app-size.txt" "$RUNNER_TEMP/combined-test-binary-size.txt" "$RUNNER_TEMP/binary-hashes.txt" "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt" "$RUNNER_TEMP/host-dependencies.txt" "$RUNNER_TEMP/worker-dependencies.txt" dist/tts-worker/
           cp packaging/whisper-model/manifest.json dist/tts-worker/whisper-manifest.json
           cp packaging/tts-model/manifest.json dist/tts-worker/tts-manifest.json
+          cp packaging/diarization/manifest.json dist/tts-worker/diarization-manifest.json
+          cp packaging/translation-model/manifest.json dist/tts-worker/translation-manifest.json
 
       - name: Upload isolation evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: speech-studio-isolated-tts-worker-linux-x64
+          name: speech-studio-combined-inference-${{ matrix.label }}
           path: |
             dist/tts-worker/
             ${{ runner.temp }}/isolated-speech-app/engines/manifest.json

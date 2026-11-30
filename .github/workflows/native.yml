@@ -140,6 +140,18 @@ jobs:
         run: |
           cargo test --locked --all-features --target "$BUILD_TARGET"
 
+      - name: Build and test isolated Sherpa worker on native target
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          cargo tree --locked --target "$BUILD_TARGET" --package speech-studio-tts-worker -e normal > worker-dependencies.txt
+          grep -q 'sherpa-onnx' worker-dependencies.txt
+          if grep -q 'whisper-rs' worker-dependencies.txt; then
+            echo 'The isolated Sherpa worker must not link Whisper.' >&2
+            exit 1
+          fi
+          cargo test --locked --package speech-studio-tts-worker --target "$BUILD_TARGET"
+
       - name: Preserve verified Windows x64 Whisper ABI bindings
         if: success() && matrix.target == 'x86_64-pc-windows-msvc'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
