@@ -1282,7 +1282,10 @@ fn detect_language(samples: &[f32], parameter: &str, j: &Job) -> Result<(String,
             "Language identification requires at least one second of non-silent audio",
         ));
     }
-    if !matches!(parameter.trim(), "multilingual" | "whisper-tiny-multilingual") {
+    if !matches!(
+        parameter.trim(),
+        "multilingual" | "whisper-tiny-multilingual"
+    ) {
         return Err(Error::input(
             "Language identification requires the verified multilingual Whisper Tiny model",
         ));
@@ -1460,7 +1463,10 @@ pub(crate) fn detect_language_file(
     parameter: &str,
     job: &Job,
 ) -> Result<(String, f32)> {
-    if !matches!(parameter.trim(), "multilingual" | "whisper-tiny-multilingual") {
+    if !matches!(
+        parameter.trim(),
+        "multilingual" | "whisper-tiny-multilingual"
+    ) {
         return Err(Error::input(
             "Language identification requires the verified multilingual Whisper Tiny model",
         ));
@@ -1856,7 +1862,11 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
         }
         #[cfg(feature = "asr")]
         "detect-language" => {
-            if r.output.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            if r.output
+                .extension()
+                .and_then(|extension| extension.to_str())
+                != Some("json")
+            {
                 return Err(Error::input("Choose a new .json output path"));
             }
             let (language_code, probability) = detect_language_file(&r.input, &r.parameter, &j)?;
