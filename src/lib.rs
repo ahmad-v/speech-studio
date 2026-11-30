@@ -5,7 +5,7 @@ mod audio_model;
 #[cfg(all(feature = "gui", feature = "audio-playback"))]
 pub mod audio_ui;
 mod cue_edit;
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 mod diarization;
 #[cfg(any(feature = "audio-playback", test))]
 mod recording;
@@ -40,15 +40,15 @@ pub const OPERATIONS:&[Operation]=&[
  Operation{id:"translate-text-en-fr",label:"Translate English text to French",hint:"Translate a UTF-8 text file offline using the pinned English-to-French OPUS-MT Marian model. Select an existing .txt input and a new .txt output. Requires the separately installed, hash-verified `opus-mt-en-fr-v1` model pack beside the application. This initial pack supports English→French only; generated translations should be reviewed."},
  #[cfg(feature="translation")]
  Operation{id:"verify-translation-pack",label:"Verify offline translation pack",hint:"Verify the application-relative English-to-French model, SentencePiece tokenizers, provenance card and pinned SHA-256 manifest. Leave input, output and parameter blank."},
-#[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"diarize-speakers",label:"Diarize speakers in WAV",hint:"Offline speaker diarization for mono 16 kHz PCM16 WAV up to 10 minutes. Requires the separately installed, hash-verified pyannote/3D-Speaker pack. Writes a new speaker-labeled transcript JSON; labels distinguish speakers only within this recording and should be reviewed."},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"diarize-transcript",label:"Apply speakers to transcript",hint:"Map offline diarization turns from a supported mono 16 kHz WAV onto an SRT transcript and write a separate speaker-labeled JSON. The separately installed model pack is required; review recording-local labels."},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"verify-diarization-pack",label:"Verify offline speaker model pack",hint:"Verify the application-relative pyannote segmentation and 3D-Speaker embedding files, licenses, manifest, sizes and SHA-256 values. Leave input, output and parameter blank."},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"rename-diarized-speaker",label:"Rename diarized speaker",hint:r#"Read a diarized transcript JSON and write a new JSON output. Parameter: {"speaker_index":0,"label":"Interviewer"}. Index is zero-based. This edits only the recording-local label."#},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"reassign-diarized-cue",label:"Reassign diarized cue",hint:r#"Read a diarized transcript JSON and write a new JSON output. Parameter: {"cue_index":0,"speaker_index":1}; set speaker_index to null to leave the cue unlabeled. Indices are zero-based."#},
  #[cfg(feature="audio-playback")]
  Operation{id:"play-wav",label:"Play local audio",hint:"Open and play local WAV, FLAC, MP3, OGG, AAC/M4A or AIFF audio (up to 8 channels, 8–192 kHz, 10 minutes, 128 MiB input and 256 MiB decoded memory). The separate native audio workspace also supports transcript cue selection, multi-line cue text editing, literal find/replace, timing edits, waveform seeking, and undo/redo. Leave output and parameter blank. Cancel stops playback. Format support depends on the bundled native decoders."},
@@ -101,7 +101,7 @@ pub const OPERATIONS:&[Operation]=&[
 fn err(e: impl std::fmt::Display) -> Error {
     Error::input(e.to_string())
 }
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 fn require_json_output(path: &Path) -> Result<()> {
     if !path
         .extension()
@@ -1556,7 +1556,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             out.warnings.push("Translation uses one pinned English-to-French model with greedy decoding. Review names, numbers, idioms and technical terminology; broad translation quality has not been independently validated.".into());
             out.written = Some(r.output);
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "verify-diarization-pack" => {
             let paths = diarization::verify_installed_pack(&j)?;
             out.preview = format!(
@@ -1564,7 +1564,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
                 paths.root.display()
             );
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "diarize-speakers" => {
             require_json_output(&r.output)?;
             let result = diarization::diarize_installed_wav(&r.input, &r.parameter, &j)?;
@@ -1578,7 +1578,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             out.warnings.push(result.limitations);
             out.written = Some(r.output);
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "diarize-transcript" => {
             require_json_output(&r.output)?;
             if r.parameter.trim().is_empty() {
@@ -1601,7 +1601,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             out.warnings.push(document.limitations);
             out.written = Some(r.output);
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "rename-diarized-speaker" | "reassign-diarized-cue" => {
             require_json_output(&r.output)?;
             let mut document: diarization::DiarizedTranscript =
@@ -1904,7 +1904,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     #[test]
     fn diarization_operations_are_registered_for_shared_workbench() {
         for id in [

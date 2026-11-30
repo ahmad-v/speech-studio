@@ -1,0 +1,18 @@
+[package]
+name = "speech-studio-tts-worker"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+localwright-core = { git = "https://github.com/ahmad-v/localwright", rev = "684c98339d2c9a6d68609039c03d531fdc47f9b7", version = "=0.1.0" }
+serde = { version = "=1.0.221", features = ["derive"] }
+serde_json = "=1.0.140"
+hound = "=3.5.1"
+sha2 = "=0.10.9"
+sherpa-onnx = { version = "=2.0.3", default-features = false, features = ["static"] }
+
+[dev-dependencies]
+tempfile = "=3.19.1"
