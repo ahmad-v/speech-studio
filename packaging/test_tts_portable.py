@@ -117,6 +117,46 @@ class TtsPortableTests(unittest.TestCase):
         self.assertEqual(record["verification"]["memory"], "not measured")
         self.assertIn("not evaluated", record["verification"]["intelligibility_naturalness_pronunciation"])
 
+    def test_five_target_tts_performance_evidence_is_pinned_and_limited(self):
+        evidence = Path(__file__).parent / "evidence" / "tts-performance-smoke-run46330098152.json"
+        record = __import__("json").loads(evidence.read_text(encoding="utf-8"))
+        expected_targets = {
+            "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc",
+            "aarch64-apple-darwin",
+        }
+        self.assertEqual(record["workflow_run_id"], 46330098152)
+        self.assertEqual(record["workflow_conclusion"], "success")
+        self.assertEqual(set(record["targets"]), expected_targets)
+        self.assertEqual(record["model_provenance"]["model_revision"],
+                         portable.TTS_MANIFEST["model_revision"])
+        expected_manifest_sha = __import__("hashlib").sha256(
+            __import__("json").dumps(
+                portable.TTS_MANIFEST, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(record["model_provenance"]["model_manifest_sha256"],
+                         expected_manifest_sha)
+        self.assertIn("network-denied execution", record["verification_scope"]["not_verified"])
+        for target, entry in record["targets"].items():
+            report = entry["evidence"]
+            self.assertEqual(report["target"], target)
+            self.assertEqual(report["model_manifest_sha256"], expected_manifest_sha)
+            self.assertEqual(len(report["voices"]), 8)
+            self.assertEqual(report["existing_output_preservation"], "passed")
+            self.assertIn("not intelligibility", report["audio_quality"])
+            self.assertGreater(report["archive"]["compressed_bytes"], 0)
+            self.assertGreater(report["archive"]["extracted_bytes"], 0)
+            self.assertEqual(len(report["archive"]["sha256"]), 64)
+            for voice in report["voices"]:
+                self.assertGreater(voice["wall_seconds"], 0)
+                self.assertGreater(voice["audio_duration_seconds"], 0)
+                self.assertGreater(voice["real_time_factor"], 0)
+            if "windows" in target:
+                self.assertIsNone(report["peak_child_rss_kib"])
+            else:
+                self.assertGreater(report["peak_child_rss_kib"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
