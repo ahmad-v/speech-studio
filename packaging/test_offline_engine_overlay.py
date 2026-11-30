@@ -67,12 +67,52 @@ class OfflineEngineOverlayTests(unittest.TestCase):
                 check.assert_called_once_with(executable, overlay.TARGET)
                 self.assertEqual(result["engine_count"], 4)
                 self.assertTrue((app / "engines" / engine_ids[0] / "model.bin").is_file())
+                worker = app / "speech-studio-tts-worker"
+                worker.write_bytes(b"verified isolated worker")
+                worker.chmod(0o755)
+                (app / "engines" / "manifest.json").write_text(json.dumps({
+                    "schema_version": 1,
+                    "engines": [{
+                        "id": "speech-studio-tts-worker",
+                        "version": "sherpa-onnx-2.0.3-worker-v1",
+                        "executable": worker.name,
+                        "sha256": hashlib.sha256(worker.read_bytes()).hexdigest(),
+                        "health_check_args": ["health"],
+                    }],
+                }), encoding="utf-8")
                 installed_manifest = overlay.verify_installed_app(app)
                 self.assertEqual(installed_manifest["overlay_id"], overlay.OVERLAY_ID)
                 before = (app / "engines" / engine_ids[0] / "model.bin").read_bytes()
                 with self.assertRaises(FileExistsError):
                     overlay.install(argparse_namespace(app, source))
                 self.assertEqual((app / "engines" / engine_ids[0] / "model.bin").read_bytes(), before)
+
+    def test_installed_worker_manifest_rejects_tampering_and_unsafe_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "app"
+            engines = app / "engines"
+            engines.mkdir(parents=True)
+            worker = app / "speech-studio-tts-worker"
+            worker.write_bytes(b"worker")
+            worker.chmod(0o755)
+            descriptor = {
+                "id": "speech-studio-tts-worker",
+                "version": "sherpa-onnx-2.0.3-worker-v1",
+                "executable": worker.name,
+                "sha256": hashlib.sha256(worker.read_bytes()).hexdigest(),
+                "health_check_args": ["health"],
+            }
+            manifest = engines / "manifest.json"
+            manifest.write_text(json.dumps({"schema_version": 1, "engines": [descriptor]}))
+            overlay.verify_tts_worker_manifest(engines)
+            worker.write_bytes(b"modified worker")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                overlay.verify_tts_worker_manifest(engines)
+            descriptor["executable"] = "../outside"
+            descriptor["sha256"] = hashlib.sha256(worker.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps({"schema_version": 1, "engines": [descriptor]}))
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                overlay.verify_tts_worker_manifest(engines)
 
     def test_install_rejects_wrong_architecture_before_writing(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -143,9 +143,16 @@ def inventory(engines: Path) -> list[dict]:
     }
     if engines.is_symlink() or not engines.is_dir():
         raise ValueError("overlay engines directory must be a real directory")
-    actual_ids = {item.name for item in engines.iterdir()}
+    children = list(engines.iterdir())
+    # Localwright keeps its executable manifest beside the private worker,
+    # under the same `engines/` root used by model packs. It is metadata, not
+    # a fifth engine pack.
+    actual_ids = {item.name for item in children if item.name != "manifest.json"}
     if actual_ids != set(ENGINE_IDS):
         raise ValueError("overlay must contain exactly the four pinned engine packs")
+    worker_manifest = engines / "manifest.json"
+    if worker_manifest.exists() or worker_manifest.is_symlink():
+        verify_tts_worker_manifest(engines)
     records = []
     total = 0
     for engine_id in ENGINE_IDS:
@@ -157,6 +164,57 @@ def inventory(engines: Path) -> list[dict]:
     if total > MAX_OVERLAY_BYTES:
         raise ValueError(f"offline overlay exceeds {MAX_OVERLAY_BYTES} byte storage budget")
     return records
+
+
+def verify_tts_worker_manifest(engines: Path) -> dict:
+    """Verify the Localwright descriptor and hash for the isolated TTS worker."""
+    manifest_path = engines / "manifest.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file() or manifest_path.stat().st_size > 2 * 1024 * 1024:
+        raise ValueError("Localwright TTS worker manifest is missing, linked, or too large")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("Localwright TTS worker manifest has an unsupported schema")
+    entries = manifest.get("engines")
+    if (
+        manifest.get("schema_version") != 1
+        or not isinstance(entries, list)
+        or len(entries) != 1
+        or not isinstance(entries[0], dict)
+    ):
+        raise ValueError("Localwright TTS worker manifest has an unsupported schema")
+    worker = entries[0]
+    if (
+        worker.get("id") != "speech-studio-tts-worker"
+        or worker.get("version") != "sherpa-onnx-2.0.3-worker-v1"
+        or not isinstance(worker.get("executable"), str)
+    ):
+        raise ValueError("Localwright TTS worker descriptor is not the pinned worker")
+    from pathlib import PurePosixPath
+
+    relative = PurePosixPath(worker["executable"])
+    if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts):
+        raise ValueError("Localwright TTS worker path is unsafe")
+    app_root = engines.parent
+    worker_path = app_root.joinpath(*relative.parts)
+    try:
+        worker_path.relative_to(app_root)
+    except ValueError as error:
+        raise ValueError("Localwright TTS worker path escapes the application") from error
+    current = app_root
+    for component in relative.parts:
+        current = current / component
+        if current.is_symlink():
+            raise ValueError("Localwright TTS worker path contains a symlink")
+    if not worker_path.is_file():
+        raise ValueError("Localwright TTS worker executable is missing, linked, or not a file")
+    if not os.name == "nt" and not worker_path.stat().st_mode & 0o111:
+        raise ValueError("Localwright TTS worker executable is not executable")
+    expected_hash = worker.get("sha256")
+    if not isinstance(expected_hash, str) or sha256(worker_path) != expected_hash:
+        raise ValueError("Localwright TTS worker executable failed SHA-256 verification")
+    if worker.get("health_check_args") != ["health"]:
+        raise ValueError("Localwright TTS worker health check does not match the supported protocol")
+    return manifest
 
 
 def _install_source_packs(
@@ -285,7 +343,9 @@ def verify_installed_app(app: Path) -> dict:
     if manifest_path.is_symlink() or not manifest_path.is_file() or manifest_path.stat().st_size > 2 * 1024 * 1024:
         raise ValueError("installed engine manifest is missing, linked, or too large")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    return _verify_installed_manifest(manifest, app / "engines")
+    installed = _verify_installed_manifest(manifest, app / "engines")
+    verify_tts_worker_manifest(app / "engines")
+    return installed
 
 
 def install(args: argparse.Namespace) -> dict:
