@@ -41,10 +41,15 @@ class WorkerManifestTests(unittest.TestCase):
             pack = app / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
             pack.mkdir(parents=True)
             (pack / "manifest.json").write_text("{}")
-            with self.assertRaisesRegex(ValueError, "identity or engine version"):
+            with self.assertRaisesRegex(ValueError, "does not match the reviewed manifest"):
                 module.build(app, worker, include_diarization=True)
-            self._write_valid_diarization_pack(pack)
-            record = json.loads(module.build(app, worker, include_diarization=True).read_text())
+            expected = self._write_valid_diarization_pack(pack)
+            record = json.loads(module.build(
+                app,
+                worker,
+                include_diarization=True,
+                _expected_diarization_manifest=expected,
+            ).read_text())
             self.assertEqual(len(record["engines"][0]["capabilities"]), 2)
 
     def test_diarization_only_manifest_does_not_advertise_missing_tts_assets(self):
@@ -56,9 +61,15 @@ class WorkerManifestTests(unittest.TestCase):
             worker.chmod(0o755)
             pack = app / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
             pack.mkdir(parents=True)
-            self._write_valid_diarization_pack(pack)
+            expected = self._write_valid_diarization_pack(pack)
             record = json.loads(
-                module.build(app, worker, include_diarization=True, include_tts=False).read_text()
+                module.build(
+                    app,
+                    worker,
+                    include_diarization=True,
+                    include_tts=False,
+                    _expected_diarization_manifest=expected,
+                ).read_text()
             )
             capabilities = record["engines"][0]["capabilities"]
             self.assertEqual(len(capabilities), 1)
@@ -73,10 +84,48 @@ class WorkerManifestTests(unittest.TestCase):
             worker.chmod(0o755)
             pack = app / "engines" / "speaker-diarization-pyannote3-3dspeaker-v1"
             pack.mkdir(parents=True)
-            self._write_valid_diarization_pack(pack)
+            expected = self._write_valid_diarization_pack(pack)
             (pack / "speaker-embedding.onnx").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "hash mismatch"):
-                module.build(app, worker, include_diarization=True)
+                module.build(
+                    app,
+                    worker,
+                    include_diarization=True,
+                    _expected_diarization_manifest=expected,
+                )
+
+    def test_rejects_self_consistent_manifest_not_matching_reviewed_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / "speaker-diarization-pyannote3-3dspeaker-v1"
+            pack.mkdir()
+            self._write_valid_diarization_pack(pack)
+            with self.assertRaisesRegex(ValueError, "does not match the reviewed manifest"):
+                module.validate_diarization_pack(pack)
+
+    def test_rejects_unexpected_installed_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / "speaker-diarization-pyannote3-3dspeaker-v1"
+            pack.mkdir()
+            expected = self._write_valid_diarization_pack(pack)
+            (pack / "extra.txt").write_text("unexpected", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or unexpected entries"):
+                module.validate_diarization_pack(pack, expected)
+
+    def test_rejects_symlinked_diarization_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack = root / "speaker-diarization-pyannote3-3dspeaker-v1"
+            pack.mkdir()
+            expected = self._write_valid_diarization_pack(pack)
+            outside = root / "outside-model"
+            outside.write_bytes(b"asset-0")
+            (pack / "segmentation.int8.onnx").unlink()
+            try:
+                (pack / "segmentation.int8.onnx").symlink_to(outside)
+            except OSError as error:
+                self.skipTest(f"symlink creation is unavailable: {error}")
+            with self.assertRaisesRegex(ValueError, "not a regular file"):
+                module.validate_diarization_pack(pack, expected)
 
     @staticmethod
     def _write_valid_diarization_pack(pack):
@@ -96,13 +145,15 @@ class WorkerManifestTests(unittest.TestCase):
                 "size_bytes": len(content),
                 "sha256": hashlib.sha256(content).hexdigest(),
             })
-        (pack / "manifest.json").write_text(json.dumps({
+        manifest = {
             "schema_version": 1,
             "id": "speaker-diarization-pyannote3-3dspeaker-v1",
             "engine": "sherpa-onnx",
             "engine_version": "2.0.3",
             "files": records,
-        }))
+        }
+        (pack / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        return manifest
 
     def test_refuses_existing_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
