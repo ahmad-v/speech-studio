@@ -106,6 +106,7 @@ jobs:
           fi
           cargo build --locked --release --no-default-features --features asr,tts,translation,diarization --bin speech-studio -j 2
           cargo build --locked --release --package speech-studio-tts-worker -j 2
+          cargo test --locked --release --no-run --no-default-features --features asr,tts,translation,diarization --test combined_installed_engines -j 2
           ldd target/release/speech-studio | tee "$RUNNER_TEMP/host-ldd.txt"
           ldd target/release/speech-studio-tts-worker | tee "$RUNNER_TEMP/worker-ldd.txt"
           ! grep -q 'not found' "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt"
@@ -124,14 +125,30 @@ jobs:
           cp -R "$RUNNER_TEMP/diarization-pack/engines/speaker-diarization-pyannote3-3dspeaker-v1" "$app/engines/"
           python3 packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker" --include-diarization
           python3 packaging/test_tts_worker_manifest.py
-          du -sb "$app" | tee "$RUNNER_TEMP/app-size.txt"
+          test_binary=$(find target/release/deps -maxdepth 1 -type f -name 'combined_installed_engines-*' -perm -u+x -print -quit)
+          test -n "$test_binary"
+          install -m 755 "$test_binary" "$app/combined-installed-engines"
+          du -sb --exclude=combined-installed-engines "$app" | tee "$RUNNER_TEMP/app-size.txt"
+          stat -c '%s' "$app/combined-installed-engines" > "$RUNNER_TEMP/combined-test-binary-size.txt"
           sha256sum "$app/speech-studio" "$app/speech-studio-tts-worker" > "$RUNNER_TEMP/binary-hashes.txt"
 
-      - name: Verify ASR and isolated TTS under network denial
+      - name: Verify combined inference in one host process under network denial
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/isolated-speech-app"
           mkdir -p dist/tts-worker
+          espeak-ng -v en-us+m1 -w "$RUNNER_TEMP/speaker-a.wav" 'The first speaker is describing an isolated inference test.'
+          espeak-ng -v en+f2 -w "$RUNNER_TEMP/speaker-b.wav" 'The second speaker replies in the same recording.'
+          ffmpeg -v error -y -i "$RUNNER_TEMP/speaker-a.wav" -i "$RUNNER_TEMP/speaker-b.wav" \
+            -filter_complex '[0:a][1:a]concat=n=2:v=0:a=1[out]' -map '[out]' \
+            -ar 16000 -ac 1 -c:a pcm_s16le "$RUNNER_TEMP/two-speaker.wav"
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
+            env SPEECH_COMBINED_ASR_FIXTURE=benchmarks/fixtures/jfk-inaugural-first-141s.wav \
+              SPEECH_COMBINED_DIARIZATION_FIXTURE="$RUNNER_TEMP/two-speaker.wav" \
+              strace -f -qq -e trace=network -o dist/tts-worker/combined-process-network.trace \
+              timeout --signal=TERM --kill-after=5s 300s \
+                "$app/combined-installed-engines" --ignored --nocapture
+          if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/combined-process-network.trace; then exit 1; fi
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
             strace -f -qq -e trace=network -o dist/tts-worker/asr-network.trace \
               python3 benchmarks/evaluate_asr_reference.py \
@@ -167,11 +184,6 @@ jobs:
                 '{"text":"A second request checks repeated worker startup and cleanup.","voice":"Jasper","speed":1.0}'
           test -s "$repeated_output"
           if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/tts-second-network.trace; then exit 1; fi
-          espeak-ng -v en-us+m1 -w "$RUNNER_TEMP/speaker-a.wav" 'The first speaker is describing an isolated inference test.'
-          espeak-ng -v en+f2 -w "$RUNNER_TEMP/speaker-b.wav" 'The second speaker replies in the same recording.'
-          ffmpeg -v error -y -i "$RUNNER_TEMP/speaker-a.wav" -i "$RUNNER_TEMP/speaker-b.wav" \
-            -filter_complex '[0:a][1:a]concat=n=2:v=0:a=1[out]' -map '[out]' \
-            -ar 16000 -ac 1 -c:a pcm_s16le "$RUNNER_TEMP/two-speaker.wav"
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups \
             strace -f -qq -e trace=network -o dist/tts-worker/diarization-network.trace \
               timeout --signal=TERM --kill-after=5s 300s \
@@ -214,7 +226,7 @@ jobs:
                   "$RUNNER_TEMP/translation-source.txt" "$RUNNER_TEMP/translation-result.txt" ''
           grep -qi 'bonjour' "$RUNNER_TEMP/translation-result.txt"
           if grep -Eq 'AF_INET|AF_INET6|sin_port|sin6_port' dist/tts-worker/translation-network.trace dist/tts-worker/translation-inference-network.trace; then exit 1; fi
-          cp "$RUNNER_TEMP/app-size.txt" "$RUNNER_TEMP/binary-hashes.txt" "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt" "$RUNNER_TEMP/host-dependencies.txt" "$RUNNER_TEMP/worker-dependencies.txt" dist/tts-worker/
+          cp "$RUNNER_TEMP/app-size.txt" "$RUNNER_TEMP/combined-test-binary-size.txt" "$RUNNER_TEMP/binary-hashes.txt" "$RUNNER_TEMP/host-ldd.txt" "$RUNNER_TEMP/worker-ldd.txt" "$RUNNER_TEMP/host-dependencies.txt" "$RUNNER_TEMP/worker-dependencies.txt" dist/tts-worker/
           cp packaging/whisper-model/manifest.json dist/tts-worker/whisper-manifest.json
           cp packaging/tts-model/manifest.json dist/tts-worker/tts-manifest.json
           cp packaging/diarization/manifest.json dist/tts-worker/diarization-manifest.json
