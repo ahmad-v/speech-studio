@@ -419,21 +419,21 @@
       "description": "Verify application-relative pyannote and 3D-Speaker model assets and notices against pinned sizes and SHA-256 hashes",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Packaging safety tests and exact-head Check, Integration and five-target native compilation passed; Linux x64 installed-pack offline inference smoke passed in run 46192683538. Reference-corpus DER and quality measurements remain pending."
+      "fixture_status": "Pack packaging/hash/license tests, exact-head Check 46327401077, and Linux x64 installed-pack offline inference in run 46327395784 passed. Natural reference fixture: LibriSpeech test-clean, CC BY 4.0; source archive and generated-audio SHA-256 are recorded in docs/DIARIZATION.md. Full native matrix and installed package edition remain outstanding."
     },
     {
       "operation": "diarize-speakers",
       "description": "Run bounded offline sherpa-onnx speaker diarization on mono 16 kHz PCM16 WAV, up to ten minutes, and emit recording-local speaker turns",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Linux x64 offline installed-pack inference passed in run 46192683538. Reference-corpus diarization error rate and quality measurements remain pending."
+      "fixture_status": "Linux x64 offline installed-pack inference and network syscall check passed in run 46327395784. On one controlled six-utterance/two-narrator read-speech fixture: DER 28.15% (miss 3,440 ms, false alarm 0 ms, confusion 6,240 ms; 34,390 ms scored reference); 8.381 s wall time, RTF 0.208, 221,856 KiB sampled peak process-tree RSS. Scoring uses 10 ms frames, 250 ms collar and excludes reference overlap. This does not establish conversational, overlap/noise or broad accuracy. Full native matrix and broader independent references remain outstanding."
     },
     {
       "operation": "diarize-transcript",
       "description": "Map detected speaker turns to transcript cues by maximum overlap; review and correct speaker labels in the audio workspace, persist them in schema v4 projects, and write a separate versioned JSON interchange document",
       "status": "implemented-unverified",
       "targets": [],
-      "fixture_status": "Existing cue overlap, deterministic ties, unlabeled gaps, serialization, manual renaming/reassignment and Linux x64 installed-model inference passed in run 46192683538. This change adds v4 normal-project persistence and restore tests; hosted Check/Integration verification is pending. Diarization quality and DER reference measurements remain unverified."
+      "fixture_status": "Cue mapping, correction, serialization, v4 normal audio-project speaker persistence, backward compatibility for v1-v3, and restore tests passed Check 46327401077. Linux x64 reference inference and scoring passed in run 46327395784. Labels are recording-local, not personal identity recognition. Speaker-aware exports are available; physical devices, other target inference and broader DER verification remain outstanding."
     },
     {
       "operation": "edit-diarized-transcript",
