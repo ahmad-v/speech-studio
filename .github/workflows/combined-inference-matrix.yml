@@ -1,0 +1,225 @@
+name: Combined offline speech inference matrix
+
+on:
+  pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'tts-worker/**'
+      - 'packaging/**'
+      - 'tests/combined_installed_engines.rs'
+      - '.github/cmake/**'
+      - '.github/workflows/combined-inference-matrix.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Native target (choose all for the full v1.3 matrix)
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - linux-x64
+          - linux-arm64
+          - windows-x64
+          - windows-arm64
+          - macos-arm64
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: combined-speech-inference-${{ github.event.pull_request.number || github.ref }}-${{ inputs.target || 'linux-x64' }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare pinned model packs and synthetic diarization fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install pinned translation conversion tools
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --index-url https://download.pytorch.org/whl/cpu \
+            --extra-index-url https://pypi.org/simple \
+            -r packaging/translation-conversion-requirements.txt
+      - name: Install fixture generation tools
+        run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - name: Build verified model packs and fixture
+        run: |
+          set -euo pipefail
+          python3 packaging/create_whisper_model_packs.py "$RUNNER_TEMP/asr-model-packs" --model-id whisper-tiny-en
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/kitten.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict.dict" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/cmudict-license" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/LICENSE
+          python3 packaging/tts_model_pack.py "$RUNNER_TEMP/kitten.tar.bz2" "$RUNNER_TEMP/cmudict.dict" "$RUNNER_TEMP/cmudict-license" "$RUNNER_TEMP/tts-pack"
+          python3 packaging/translation_model_pack.py assemble "$RUNNER_TEMP/opus-mt-en-fr.zip"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/segmentation.tar.bz2" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/speaker-embedding.onnx" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
+          python3 packaging/diarization_pack.py "$RUNNER_TEMP/segmentation.tar.bz2" "$RUNNER_TEMP/speaker-embedding.onnx" "$RUNNER_TEMP/diarization-pack"
+          espeak-ng -v en-us+m1 -w "$RUNNER_TEMP/speaker-a.wav" 'The first speaker is describing an isolated inference test.'
+          espeak-ng -v en+f2 -w "$RUNNER_TEMP/speaker-b.wav" 'The second speaker replies in the same recording.'
+          ffmpeg -v error -y -i "$RUNNER_TEMP/speaker-a.wav" -i "$RUNNER_TEMP/speaker-b.wav" \
+            -filter_complex '[0:a][1:a]concat=n=2:v=0:a=1[out]' -map '[out]' \
+            -ar 16000 -ac 1 -c:a pcm_s16le "$RUNNER_TEMP/two-speaker.wav"
+      - name: Upload verified platform-independent assets
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: combined-speech-assets
+          path: |
+            ${{ runner.temp }}/asr-model-packs/whisper-tiny-en.zip
+            ${{ runner.temp }}/tts-pack/
+            ${{ runner.temp }}/opus-mt-en-fr.zip
+            ${{ runner.temp }}/diarization-pack/
+            ${{ runner.temp }}/two-speaker.wav
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  verify:
+    name: Installed ASR, TTS, translation and diarization (${{ matrix.label }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"label":"linux-x64","target":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04","arch":"X64"}]' || inputs.target == 'all' && '[{"label":"linux-x64","target":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04","arch":"X64"},{"label":"linux-arm64","target":"aarch64-unknown-linux-gnu","runner":"ubuntu-24.04-arm","arch":"ARM64"},{"label":"windows-x64","target":"x86_64-pc-windows-msvc","runner":"windows-2025","arch":"X64"},{"label":"windows-arm64","target":"aarch64-pc-windows-msvc","runner":"windows-11-arm","arch":"ARM64"},{"label":"macos-arm64","target":"aarch64-apple-darwin","runner":"macos-15","arch":"ARM64"}]' || inputs.target == 'linux-arm64' && '[{"label":"linux-arm64","target":"aarch64-unknown-linux-gnu","runner":"ubuntu-24.04-arm","arch":"ARM64"}]' || inputs.target == 'windows-x64' && '[{"label":"windows-x64","target":"x86_64-pc-windows-msvc","runner":"windows-2025","arch":"X64"}]' || inputs.target == 'windows-arm64' && '[{"label":"windows-arm64","target":"aarch64-pc-windows-msvc","runner":"windows-11-arm","arch":"ARM64"}]' || inputs.target == 'macos-arm64' && '[{"label":"macos-arm64","target":"aarch64-apple-darwin","runner":"macos-15","arch":"ARM64"}]' || '[{"label":"linux-x64","target":"x86_64-unknown-linux-gnu","runner":"ubuntu-24.04","arch":"X64"}]') }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Verify native runner architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: test "$RUNNER_ARCH" = "$EXPECTED_ARCH"
+      - name: Install Linux native build and network tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev strace
+      - name: Configure portable Whisper kernels on ARM64 Windows and macOS
+        if: matrix.target == 'aarch64-pc-windows-msvc' || matrix.target == 'aarch64-apple-darwin'
+        shell: pwsh
+        run: |
+          if ('${{ matrix.target }}' -eq 'aarch64-apple-darwin') {
+            "CMAKE_TOOLCHAIN_FILE=$env:GITHUB_WORKSPACE/.github/cmake/ggml-portable.cmake" >> $env:GITHUB_ENV
+          } else {
+            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+            $installation = & $vswhere -latest -products '*' -property installationPath
+            $clang = Join-Path $installation 'VC\Tools\Llvm\bin\clang-cl.exe'
+            if (-not (Test-Path $clang)) { $clang = Join-Path $env:ProgramFiles 'LLVM\bin\clang-cl.exe' }
+            if (-not (Test-Path $clang)) { throw 'clang-cl is required for native Windows ARM64 Whisper.' }
+            @('CMAKE_GENERATOR=Ninja', "CMAKE_TOOLCHAIN_FILE=$env:GITHUB_WORKSPACE/.github/cmake/ggml-portable.cmake", "CC_aarch64_pc_windows_msvc=$clang", "CXX_aarch64_pc_windows_msvc=$clang") | ForEach-Object { $_ >> $env:GITHUB_ENV }
+          }
+      - name: Download verified offline assets
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: combined-speech-assets
+          path: ${{ runner.temp }}/asset-input
+      - name: Restore target-specific Cargo cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: combined-speech-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock') }}
+          restore-keys: combined-speech-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target }}-
+      - name: Inspect isolated host and worker dependency graphs
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          cargo tree --locked --target "$BUILD_TARGET" --no-default-features --features asr,tts,translation,diarization -e normal > "$RUNNER_TEMP/host-dependencies.txt"
+          grep -q 'whisper-rs' "$RUNNER_TEMP/host-dependencies.txt"
+          grep -q 'candle-transformers' "$RUNNER_TEMP/host-dependencies.txt"
+          if grep -q 'sherpa-onnx' "$RUNNER_TEMP/host-dependencies.txt"; then echo 'Sherpa leaked into the application host.' >&2; exit 1; fi
+          cargo tree --locked --target "$BUILD_TARGET" --package speech-studio-tts-worker -e normal > "$RUNNER_TEMP/worker-dependencies.txt"
+          grep -q 'sherpa-onnx' "$RUNNER_TEMP/worker-dependencies.txt"
+          if grep -q 'whisper-rs' "$RUNNER_TEMP/worker-dependencies.txt"; then echo 'Whisper leaked into the Sherpa worker.' >&2; exit 1; fi
+      - name: Build host, worker and combined functional test
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          CARGO_BUILD_JOBS: 2
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --target "$BUILD_TARGET" --no-default-features --features asr,tts,translation,diarization --bin speech-studio
+          cargo build --locked --release --target "$BUILD_TARGET" --package speech-studio-tts-worker
+          cargo test --locked --release --no-run --target "$BUILD_TARGET" --no-default-features --features asr,tts,translation,diarization --test combined_installed_engines
+      - name: Stage application-relative engine and model edition
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/installed-speech-edition"
+          mkdir -p "$app"
+          suffix=''
+          if [[ "$RUNNER_OS" == Windows ]]; then suffix='.exe'; fi
+          install -m 755 "target/$BUILD_TARGET/release/speech-studio$suffix" "$app/speech-studio$suffix"
+          install -m 755 "target/$BUILD_TARGET/release/speech-studio-tts-worker$suffix" "$app/speech-studio-tts-worker$suffix"
+          python packaging/install_whisper_model_pack.py "$RUNNER_TEMP/asset-input/asr-model-packs/whisper-tiny-en.zip" "$app" --model-id whisper-tiny-en
+          python packaging/translation_model_pack.py install "$RUNNER_TEMP/asset-input/opus-mt-en-fr.zip" "$app"
+          mkdir -p "$app/engines"
+          cp -R "$RUNNER_TEMP/asset-input/tts-pack/engines/tts-en-us-kitten-nano-v0_8-int8" "$app/engines/"
+          cp -R "$RUNNER_TEMP/asset-input/diarization-pack/engines/speaker-diarization-pyannote3-3dspeaker-v1" "$app/engines/"
+          python packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker$suffix" --include-diarization
+          python packaging/test_tts_worker_manifest.py
+          test_binary=$(find "target/$BUILD_TARGET/release/deps" -maxdepth 1 -type f -name 'combined_installed_engines-*' -print -quit)
+          test -n "$test_binary"
+          install -m 755 "$test_binary" "$app/combined-installed-engines$suffix"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            ldd "$app/speech-studio$suffix" | tee "$RUNNER_TEMP/host-libraries.txt"
+            ldd "$app/speech-studio-tts-worker$suffix" | tee "$RUNNER_TEMP/worker-libraries.txt"
+            ! grep -q 'not found' "$RUNNER_TEMP/host-libraries.txt" "$RUNNER_TEMP/worker-libraries.txt"
+            sha256sum "$app/speech-studio$suffix" "$app/speech-studio-tts-worker$suffix" > "$RUNNER_TEMP/binary-hashes.txt"
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            lipo -archs "$app/speech-studio$suffix" | grep -q arm64
+            otool -L "$app/speech-studio$suffix" > "$RUNNER_TEMP/host-libraries.txt"
+            otool -L "$app/speech-studio-tts-worker$suffix" > "$RUNNER_TEMP/worker-libraries.txt"
+            shasum -a 256 "$app/speech-studio$suffix" "$app/speech-studio-tts-worker$suffix" > "$RUNNER_TEMP/binary-hashes.txt"
+          else
+            sha256sum "$app/speech-studio$suffix" "$app/speech-studio-tts-worker$suffix" > "$RUNNER_TEMP/binary-hashes.txt"
+          fi
+          python - "$app" "$RUNNER_TEMP/bundle-size.json" <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          files = []
+          for path in sorted(p for p in root.rglob('*') if p.is_file()):
+              files.append({'path': path.relative_to(root).as_posix(), 'size_bytes': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()})
+          json.dump({'file_count': len(files), 'installed_bytes': sum(item['size_bytes'] for item in files), 'files': files}, open(sys.argv[2], 'w'), indent=2)
+          PY
+      - name: Verify isolated engine operations and cleanup
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+        run: python packaging/verify_combined_inference.py --target "${{ matrix.target }}" --app "$RUNNER_TEMP/installed-speech-edition" --asr-fixture benchmarks/fixtures/jfk-inaugural-first-141s.wav --diarization-fixture "$RUNNER_TEMP/asset-input/two-speaker.wav" --evidence "$RUNNER_TEMP/combined-inference-result.json"
+      - name: Preserve architecture evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: combined-speech-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/combined-inference-result.json
+            ${{ runner.temp }}/host-dependencies.txt
+            ${{ runner.temp }}/worker-dependencies.txt
+            ${{ runner.temp }}/host-libraries.txt
+            ${{ runner.temp }}/worker-libraries.txt
+            ${{ runner.temp }}/binary-hashes.txt
+            ${{ runner.temp }}/bundle-size.json
+          if-no-files-found: ignore
+          retention-days: 14
