@@ -88,9 +88,7 @@ pub(crate) fn handle_request(
         ));
     }
     if fs::symlink_metadata(output).is_ok() {
-        return Err(Error::input(
-            "Output already exists; choose a new WAV path",
-        ));
+        return Err(Error::input("Output already exists; choose a new WAV path"));
     }
     job.check()?;
     let parent = output
@@ -128,10 +126,9 @@ pub(crate) fn handle_request(
                 "TTS worker produced an invalid or oversized WAV",
             ));
         }
-        let reader = hound::WavReader::open(&staged_output)
-            .map_err(|error| {
-                Error::engine(format!("TTS worker output is not a valid WAV: {error}"))
-            })?;
+        let reader = hound::WavReader::open(&staged_output).map_err(|error| {
+            Error::engine(format!("TTS worker output is not a valid WAV: {error}"))
+        })?;
         let spec = reader.spec();
         if spec.channels != 1
             || spec.bits_per_sample != 16
@@ -162,7 +159,7 @@ fn create_scratch_directory(parent: &Path) -> Result<ScratchDirectory> {
             ".speech-studio-tts-{}-{sequence}.tmp",
             std::process::id()
         ));
-        match fs::create_dir(&path) {
+        match create_private_directory(&path) {
             Ok(()) => return Ok(ScratchDirectory(path)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.into()),
@@ -173,12 +170,25 @@ fn create_scratch_directory(parent: &Path) -> Result<ScratchDirectory> {
     ))
 }
 
+fn create_private_directory(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        let mut builder = fs::DirBuilder::new();
+        builder.mode(0o700).create(path)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir(path)
+    }
+}
+
 fn publish_without_overwrite(staged: &Path, output: &Path) -> Result<()> {
     match fs::hard_link(staged, output) {
         Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Err(Error::input(
-            "Output already exists; choose a new WAV path",
-        )),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(Error::input("Output already exists; choose a new WAV path"))
+        }
         Err(_) => {
             let mut source = fs::File::open(staged)?;
             let mut destination = fs::OpenOptions::new()
@@ -192,8 +202,8 @@ fn publish_without_overwrite(staged: &Path, output: &Path) -> Result<()> {
                         error.into()
                     }
                 })?;
-            if let Err(error) = copy(&mut source, &mut destination)
-                .and_then(|_| destination.sync_all())
+            if let Err(error) =
+                copy(&mut source, &mut destination).and_then(|_| destination.sync_all())
             {
                 let _ = fs::remove_file(output);
                 return Err(error.into());
@@ -226,6 +236,11 @@ mod tests {
         let scratch = create_scratch_directory(directory.path()).unwrap();
         let path = scratch.0.clone();
         assert!(path.is_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+        }
         drop(scratch);
         assert!(!path.exists());
     }

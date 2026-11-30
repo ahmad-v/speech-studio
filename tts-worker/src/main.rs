@@ -5,7 +5,10 @@ mod engine;
 
 use localwright_core::Job;
 use serde::Serialize;
-use std::{io::{self, Read}, path::Path};
+use std::{
+    io::{self, Read},
+    path::Path,
+};
 
 const MAX_REQUEST: usize = 8 * 1024 + 512;
 
