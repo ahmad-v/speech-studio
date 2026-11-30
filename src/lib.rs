@@ -95,6 +95,8 @@ pub const OPERATIONS:&[Operation]=&[
  #[cfg(feature="asr")]
  Operation{id:"transcribe",label:"Transcribe (experimental)",hint:"With audio-playback enabled, transcribe supported local audio after bounded mono conversion and resampling; ASR-only builds accept 16 kHz mono PCM16 WAV. Leave the parameter blank for private English Tiny or enter multilingual for private multilingual Tiny. CPU inference; review the transcript."},
  #[cfg(feature="asr")]
+ Operation{id:"detect-language",label:"Detect spoken language (experimental)",hint:"Run Whisper's native language-identification stage without transcribing. Use the verified multilingual Tiny model by entering multilingual. With audio-playback enabled, supported local audio is decoded and resampled; ASR-only builds accept 16 kHz mono PCM16 WAV. Choose a new .json output. The model score is not calibrated confidence."},
+ #[cfg(feature="asr")]
  Operation{id:"translate-to-english",label:"Translate speech to English (experimental)",hint:"Translate speech audio into English text with the verified offline multilingual Whisper Tiny pack. This does not translate arbitrary text or provide general language-to-language translation. With audio-playback enabled, supported audio is decoded and resampled; ASR-only builds accept 16 kHz mono PCM16 WAV. Enter multilingual as the parameter. Review the translated transcript; accuracy and language coverage are not validated."}];
 fn err(e: impl std::fmt::Display) -> Error {
     Error::input(e.to_string())
@@ -1271,6 +1273,58 @@ fn transcribe_mode(
     Ok(out)
 }
 
+#[cfg(feature = "asr")]
+fn detect_language(samples: &[f32], parameter: &str, j: &Job) -> Result<(String, f32)> {
+    use whisper_rs::{WhisperContext, WhisperContextParameters};
+    j.check()?;
+    if samples.len() < 16_000 || samples.iter().all(|sample| sample.abs() < 0.0001) {
+        return Err(Error::input(
+            "Language identification requires at least one second of non-silent audio",
+        ));
+    }
+    if !matches!(
+        parameter.trim(),
+        "multilingual" | "whisper-tiny-multilingual"
+    ) {
+        return Err(Error::input(
+            "Language identification requires the verified multilingual Whisper Tiny model",
+        ));
+    }
+    let (bytes, language_mode) = model_bytes(parameter)?;
+    if language_mode != "auto" {
+        return Err(Error::input(
+            "Language identification requires an automatic-language Whisper model",
+        ));
+    }
+    j.check()?;
+    whisper_rs::install_logging_hooks();
+    let mut context_parameters = WhisperContextParameters::default();
+    context_parameters.use_gpu(false);
+    let context = WhisperContext::new_from_buffer_with_params(&bytes, context_parameters)
+        .map_err(|error| Error::engine(error.to_string()))?;
+    let mut state = context
+        .create_state()
+        .map_err(|error| Error::engine(error.to_string()))?;
+    state
+        .pcm_to_mel(samples, 2)
+        .map_err(|error| Error::engine(error.to_string()))?;
+    j.check()?;
+    let (language_id, probabilities) = state
+        .lang_detect(0, 2)
+        .map_err(|error| Error::engine(error.to_string()))?;
+    j.check()?;
+    let language_code = whisper_rs::get_lang_str(language_id)
+        .ok_or_else(|| Error::engine("Whisper returned an unknown language identifier"))?;
+    let language_index = usize::try_from(language_id)
+        .map_err(|_| Error::engine("Whisper returned a negative language identifier"))?;
+    let probability = probabilities
+        .get(language_index)
+        .copied()
+        .filter(|value| value.is_finite() && (0.0..=1.0).contains(value))
+        .ok_or_else(|| Error::engine("Whisper returned an invalid language score"))?;
+    Ok((language_code.to_owned(), probability))
+}
+
 #[cfg(all(feature = "asr", feature = "audio-playback"))]
 fn decode_whisper_samples(bytes: std::sync::Arc<[u8]>, job: &Job) -> Result<Vec<f32>> {
     const TARGET_RATE: u32 = 16_000;
@@ -1401,6 +1455,27 @@ pub(crate) fn transcribe_file(input: &Path, parameter: &str, job: &Job) -> Resul
     #[cfg(not(feature = "audio-playback"))]
     let samples = wav(input, job)?;
     transcribe(&samples, parameter, job)
+}
+
+#[cfg(feature = "asr")]
+pub(crate) fn detect_language_file(
+    input: &Path,
+    parameter: &str,
+    job: &Job,
+) -> Result<(String, f32)> {
+    if !matches!(
+        parameter.trim(),
+        "multilingual" | "whisper-tiny-multilingual"
+    ) {
+        return Err(Error::input(
+            "Language identification requires the verified multilingual Whisper Tiny model",
+        ));
+    }
+    #[cfg(feature = "audio-playback")]
+    let samples = decode_whisper_samples(read_bounded(input, 128 * 1024 * 1024)?.into(), job)?;
+    #[cfg(not(feature = "audio-playback"))]
+    let samples = wav(input, job)?;
+    detect_language(&samples, parameter, job)
 }
 
 #[cfg(feature = "asr")]
@@ -1784,6 +1859,29 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
                 "WER/CER, silence robustness, and per-language recognition quality have not been measured. Cancellation is cooperative before/after native inference, not during it."
                     .into(),
             );
+        }
+        #[cfg(feature = "asr")]
+        "detect-language" => {
+            if r.output
+                .extension()
+                .and_then(|extension| extension.to_str())
+                != Some("json")
+            {
+                return Err(Error::input("Choose a new .json output path"));
+            }
+            let (language_code, probability) = detect_language_file(&r.input, &r.parameter, &j)?;
+            let result = serde_json::json!({
+                "language_code": language_code,
+                "probability": probability,
+                "model": "whisper-tiny-multilingual",
+                "method": "whisper-rs WhisperState::pcm_to_mel + lang_detect; no transcription",
+            });
+            write_bytes(&r.output, &serde_json::to_vec_pretty(&result)?)?;
+            out.preview = format!(
+                "Whisper identified language {language_code} (model score {probability:.4})"
+            );
+            out.warnings.push("Language identification uses the first audio context and Whisper's uncalibrated model score. Review the result; quality across languages and recording conditions remains unverified.".into());
+            out.written = Some(r.output);
         }
         #[cfg(feature = "asr")]
         "translate-to-english" => {
@@ -2338,6 +2436,17 @@ mod tests {
 
     #[cfg(feature = "asr")]
     #[test]
+    fn native_language_identification_operation_is_registered() {
+        let operation = OPERATIONS
+            .iter()
+            .find(|operation| operation.id == "detect-language")
+            .expect("language identification must be registered with ASR enabled");
+        assert!(operation.hint.contains("without transcribing"));
+        assert!(operation.hint.contains("multilingual Tiny"));
+    }
+
+    #[cfg(feature = "asr")]
+    #[test]
     fn speech_translation_requires_the_private_multilingual_model() {
         let error = translate_speech_to_english_file(
             Path::new("audio-that-must-not-be-opened.wav"),
@@ -2346,6 +2455,26 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.message.contains("multilingual Whisper Tiny"));
+    }
+
+    #[cfg(feature = "asr")]
+    #[test]
+    fn language_detection_requires_multilingual_model_before_opening_audio() {
+        let error = detect_language_file(
+            Path::new("audio-that-must-not-be-opened.wav"),
+            "",
+            &Job::new(),
+        )
+        .unwrap_err();
+        assert!(error.message.contains("multilingual Whisper Tiny"));
+    }
+
+    #[cfg(feature = "asr")]
+    #[test]
+    fn language_detection_rejects_silent_input_without_loading_model() {
+        let samples = vec![0.0f32; 16_000];
+        let error = detect_language(&samples, "multilingual", &Job::new()).unwrap_err();
+        assert!(error.message.contains("non-silent audio"));
     }
 
     #[cfg(feature = "asr")]
