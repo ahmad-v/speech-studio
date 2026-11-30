@@ -5,7 +5,7 @@ mod audio_model;
 #[cfg(all(feature = "gui", feature = "audio-playback"))]
 pub mod audio_ui;
 mod cue_edit;
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 mod diarization;
 #[cfg(any(feature = "audio-playback", test))]
 mod recording;
@@ -40,15 +40,15 @@ pub const OPERATIONS:&[Operation]=&[
  Operation{id:"translate-text-en-fr",label:"Translate English text to French",hint:"Translate a UTF-8 text file offline using the pinned English-to-French OPUS-MT Marian model. Select an existing .txt input and a new .txt output. Requires the separately installed, hash-verified `opus-mt-en-fr-v1` model pack beside the application. This initial pack supports English→French only; generated translations should be reviewed."},
  #[cfg(feature="translation")]
  Operation{id:"verify-translation-pack",label:"Verify offline translation pack",hint:"Verify the application-relative English-to-French model, SentencePiece tokenizers, provenance card and pinned SHA-256 manifest. Leave input, output and parameter blank."},
-#[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"diarize-speakers",label:"Diarize speakers in WAV",hint:"Offline speaker diarization for mono 16 kHz PCM16 WAV up to 10 minutes. Requires the separately installed, hash-verified pyannote/3D-Speaker pack. Writes a new speaker-labeled transcript JSON; labels distinguish speakers only within this recording and should be reviewed."},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"diarize-transcript",label:"Apply speakers to transcript",hint:"Map offline diarization turns from a supported mono 16 kHz WAV onto an SRT transcript and write a separate speaker-labeled JSON. The separately installed model pack is required; review recording-local labels."},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"verify-diarization-pack",label:"Verify offline speaker model pack",hint:"Verify the application-relative pyannote segmentation and 3D-Speaker embedding files, licenses, manifest, sizes and SHA-256 values. Leave input, output and parameter blank."},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"rename-diarized-speaker",label:"Rename diarized speaker",hint:r#"Read a diarized transcript JSON and write a new JSON output. Parameter: {"speaker_index":0,"label":"Interviewer"}. Index is zero-based. This edits only the recording-local label."#},
- #[cfg(feature="tts")]
+ #[cfg(feature="diarization")]
  Operation{id:"reassign-diarized-cue",label:"Reassign diarized cue",hint:r#"Read a diarized transcript JSON and write a new JSON output. Parameter: {"cue_index":0,"speaker_index":1}; set speaker_index to null to leave the cue unlabeled. Indices are zero-based."#},
  #[cfg(feature="audio-playback")]
  Operation{id:"play-wav",label:"Play local audio",hint:"Open and play local WAV, FLAC, MP3, OGG, AAC/M4A or AIFF audio (up to 8 channels, 8–192 kHz, 10 minutes, 128 MiB input and 256 MiB decoded memory). The separate native audio workspace also supports transcript cue selection, multi-line cue text editing, literal find/replace, timing edits, waveform seeking, and undo/redo. Leave output and parameter blank. Cancel stops playback. Format support depends on the bundled native decoders."},
@@ -95,11 +95,13 @@ pub const OPERATIONS:&[Operation]=&[
  #[cfg(feature="asr")]
  Operation{id:"transcribe",label:"Transcribe (experimental)",hint:"With audio-playback enabled, transcribe supported local audio after bounded mono conversion and resampling; ASR-only builds accept 16 kHz mono PCM16 WAV. Leave the parameter blank for private English Tiny or enter multilingual for private multilingual Tiny. CPU inference; review the transcript."},
  #[cfg(feature="asr")]
+ Operation{id:"detect-language",label:"Detect spoken language (experimental)",hint:"Run Whisper's native language-identification stage without transcribing. Use the verified multilingual Tiny model by entering multilingual. With audio-playback enabled, supported local audio is decoded and resampled; ASR-only builds accept 16 kHz mono PCM16 WAV. Choose a new .json output. The model score is not calibrated confidence."},
+ #[cfg(feature="asr")]
  Operation{id:"translate-to-english",label:"Translate speech to English (experimental)",hint:"Translate speech audio into English text with the verified offline multilingual Whisper Tiny pack. This does not translate arbitrary text or provide general language-to-language translation. With audio-playback enabled, supported audio is decoded and resampled; ASR-only builds accept 16 kHz mono PCM16 WAV. Enter multilingual as the parameter. Review the translated transcript; accuracy and language coverage are not validated."}];
 fn err(e: impl std::fmt::Display) -> Error {
     Error::input(e.to_string())
 }
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 fn require_json_output(path: &Path) -> Result<()> {
     if !path
         .extension()
@@ -1271,6 +1273,58 @@ fn transcribe_mode(
     Ok(out)
 }
 
+#[cfg(feature = "asr")]
+fn detect_language(samples: &[f32], parameter: &str, j: &Job) -> Result<(String, f32)> {
+    use whisper_rs::{WhisperContext, WhisperContextParameters};
+    j.check()?;
+    if samples.len() < 16_000 || samples.iter().all(|sample| sample.abs() < 0.0001) {
+        return Err(Error::input(
+            "Language identification requires at least one second of non-silent audio",
+        ));
+    }
+    if !matches!(
+        parameter.trim(),
+        "multilingual" | "whisper-tiny-multilingual"
+    ) {
+        return Err(Error::input(
+            "Language identification requires the verified multilingual Whisper Tiny model",
+        ));
+    }
+    let (bytes, language_mode) = model_bytes(parameter)?;
+    if language_mode != "auto" {
+        return Err(Error::input(
+            "Language identification requires an automatic-language Whisper model",
+        ));
+    }
+    j.check()?;
+    whisper_rs::install_logging_hooks();
+    let mut context_parameters = WhisperContextParameters::default();
+    context_parameters.use_gpu(false);
+    let context = WhisperContext::new_from_buffer_with_params(&bytes, context_parameters)
+        .map_err(|error| Error::engine(error.to_string()))?;
+    let mut state = context
+        .create_state()
+        .map_err(|error| Error::engine(error.to_string()))?;
+    state
+        .pcm_to_mel(samples, 2)
+        .map_err(|error| Error::engine(error.to_string()))?;
+    j.check()?;
+    let (language_id, probabilities) = state
+        .lang_detect(0, 2)
+        .map_err(|error| Error::engine(error.to_string()))?;
+    j.check()?;
+    let language_code = whisper_rs::get_lang_str(language_id)
+        .ok_or_else(|| Error::engine("Whisper returned an unknown language identifier"))?;
+    let language_index = usize::try_from(language_id)
+        .map_err(|_| Error::engine("Whisper returned a negative language identifier"))?;
+    let probability = probabilities
+        .get(language_index)
+        .copied()
+        .filter(|value| value.is_finite() && (0.0..=1.0).contains(value))
+        .ok_or_else(|| Error::engine("Whisper returned an invalid language score"))?;
+    Ok((language_code.to_owned(), probability))
+}
+
 #[cfg(all(feature = "asr", feature = "audio-playback"))]
 fn decode_whisper_samples(bytes: std::sync::Arc<[u8]>, job: &Job) -> Result<Vec<f32>> {
     const TARGET_RATE: u32 = 16_000;
@@ -1404,6 +1458,27 @@ pub(crate) fn transcribe_file(input: &Path, parameter: &str, job: &Job) -> Resul
 }
 
 #[cfg(feature = "asr")]
+pub(crate) fn detect_language_file(
+    input: &Path,
+    parameter: &str,
+    job: &Job,
+) -> Result<(String, f32)> {
+    if !matches!(
+        parameter.trim(),
+        "multilingual" | "whisper-tiny-multilingual"
+    ) {
+        return Err(Error::input(
+            "Language identification requires the verified multilingual Whisper Tiny model",
+        ));
+    }
+    #[cfg(feature = "audio-playback")]
+    let samples = decode_whisper_samples(read_bounded(input, 128 * 1024 * 1024)?.into(), job)?;
+    #[cfg(not(feature = "audio-playback"))]
+    let samples = wav(input, job)?;
+    detect_language(&samples, parameter, job)
+}
+
+#[cfg(feature = "asr")]
 pub(crate) fn translate_speech_to_english_file(
     input: &Path,
     parameter: &str,
@@ -1481,7 +1556,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             out.warnings.push("Translation uses one pinned English-to-French model with greedy decoding. Review names, numbers, idioms and technical terminology; broad translation quality has not been independently validated.".into());
             out.written = Some(r.output);
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "verify-diarization-pack" => {
             let paths = diarization::verify_installed_pack(&j)?;
             out.preview = format!(
@@ -1489,7 +1564,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
                 paths.root.display()
             );
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "diarize-speakers" => {
             require_json_output(&r.output)?;
             let result = diarization::diarize_installed_wav(&r.input, &r.parameter, &j)?;
@@ -1503,7 +1578,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             out.warnings.push(result.limitations);
             out.written = Some(r.output);
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "diarize-transcript" => {
             require_json_output(&r.output)?;
             if r.parameter.trim().is_empty() {
@@ -1526,7 +1601,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             out.warnings.push(document.limitations);
             out.written = Some(r.output);
         }
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         "rename-diarized-speaker" | "reassign-diarized-cue" => {
             require_json_output(&r.output)?;
             let mut document: diarization::DiarizedTranscript =
@@ -1786,6 +1861,29 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
             );
         }
         #[cfg(feature = "asr")]
+        "detect-language" => {
+            if r.output
+                .extension()
+                .and_then(|extension| extension.to_str())
+                != Some("json")
+            {
+                return Err(Error::input("Choose a new .json output path"));
+            }
+            let (language_code, probability) = detect_language_file(&r.input, &r.parameter, &j)?;
+            let result = serde_json::json!({
+                "language_code": language_code,
+                "probability": probability,
+                "model": "whisper-tiny-multilingual",
+                "method": "whisper-rs WhisperState::pcm_to_mel + lang_detect; no transcription",
+            });
+            write_bytes(&r.output, &serde_json::to_vec_pretty(&result)?)?;
+            out.preview = format!(
+                "Whisper identified language {language_code} (model score {probability:.4})"
+            );
+            out.warnings.push("Language identification uses the first audio context and Whisper's uncalibrated model score. Review the result; quality across languages and recording conditions remains unverified.".into());
+            out.written = Some(r.output);
+        }
+        #[cfg(feature = "asr")]
         "translate-to-english" => {
             let segments = translate_speech_to_english_file(&r.input, &r.parameter, &j)?;
             let s = render(&segments);
@@ -1806,7 +1904,7 @@ pub fn handle(r: Request, j: Job) -> Result<Outcome> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     #[test]
     fn diarization_operations_are_registered_for_shared_workbench() {
         for id in [
@@ -2338,6 +2436,17 @@ mod tests {
 
     #[cfg(feature = "asr")]
     #[test]
+    fn native_language_identification_operation_is_registered() {
+        let operation = OPERATIONS
+            .iter()
+            .find(|operation| operation.id == "detect-language")
+            .expect("language identification must be registered with ASR enabled");
+        assert!(operation.hint.contains("without transcribing"));
+        assert!(operation.hint.contains("multilingual Tiny"));
+    }
+
+    #[cfg(feature = "asr")]
+    #[test]
     fn speech_translation_requires_the_private_multilingual_model() {
         let error = translate_speech_to_english_file(
             Path::new("audio-that-must-not-be-opened.wav"),
@@ -2346,6 +2455,26 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.message.contains("multilingual Whisper Tiny"));
+    }
+
+    #[cfg(feature = "asr")]
+    #[test]
+    fn language_detection_requires_multilingual_model_before_opening_audio() {
+        let error = detect_language_file(
+            Path::new("audio-that-must-not-be-opened.wav"),
+            "",
+            &Job::new(),
+        )
+        .unwrap_err();
+        assert!(error.message.contains("multilingual Whisper Tiny"));
+    }
+
+    #[cfg(feature = "asr")]
+    #[test]
+    fn language_detection_rejects_silent_input_without_loading_model() {
+        let samples = vec![0.0f32; 16_000];
+        let error = detect_language(&samples, "multilingual", &Job::new()).unwrap_err();
+        assert!(error.message.contains("non-silent audio"));
     }
 
     #[cfg(feature = "asr")]

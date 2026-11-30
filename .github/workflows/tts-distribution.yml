@@ -107,7 +107,9 @@ jobs:
           BUILD_TARGET: ${{ matrix.target }}
           CARGO_BUILD_JOBS: 2
           CARGO_PROFILE_RELEASE_STRIP: symbols
-        run: cargo build --locked --release --features tts --bin speech-studio --target "$BUILD_TARGET" -j 2
+        run: |
+          cargo build --locked --release --features tts --bin speech-studio --target "$BUILD_TARGET" -j 2
+          cargo build --locked --release --package speech-studio-tts-worker --target "$BUILD_TARGET" -j 2
 
       - name: Assemble, extract, and synthesize all eight offline voices
         env:
@@ -123,6 +125,7 @@ jobs:
             --target "$BUILD_TARGET" \
             --binary "target/$BUILD_TARGET/release/$executable" \
             --output dist/tts-preview \
+            --tts-worker "target/$BUILD_TARGET/release/speech-studio-tts-worker${executable#speech-studio}" \
             --tts-pack "$RUNNER_TEMP/tts-pack/engines/tts-en-us-kitten-nano-v0_8-int8"
           "$python_cmd" -c 'import hashlib, pathlib, sys; [print(f"{p.name} {p.stat().st_size} bytes sha256={hashlib.sha256(p.read_bytes()).hexdigest()}") for p in sorted(pathlib.Path(sys.argv[1]).iterdir()) if p.is_file()]' dist/tts-preview
 

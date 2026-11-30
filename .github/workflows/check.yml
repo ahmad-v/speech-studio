@@ -98,3 +98,6 @@ jobs:
           cargo check --locked --all-targets --features tts
           cargo test --locked --features tts
           cargo clippy --locked --all-targets --features tts -- -D warnings
+          cargo check --locked --all-targets --features diarization
+          cargo test --locked --features diarization
+          cargo clippy --locked --all-targets --features diarization -- -D warnings

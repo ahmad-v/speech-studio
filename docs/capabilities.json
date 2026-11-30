@@ -198,6 +198,15 @@
       "fixture_status": "Offline application-relative English inference has a prior Linux x64 smoke; ASR-enabled optional build and tests passed five-target CI at prior validated source; model distribution verifies/install-tests the English and multilingual packs. The pinned multilingual Tiny model passed an 80-record Linux x64 FLEURS run (20 deterministic German/French/Italian/Latin American Spanish samples each), recording per-language WER/CER, runtime and sampled RSS in workflow 46327571348; no IP network calls were observed. This is controlled read-speech evidence, not population-representative accuracy; language-identification, timestamp, noise/silence, other-target inference and package lifecycle remain unverified."
     },
     {
+      "operation": "detect-language",
+      "description": "Native Whisper multilingual language identification using the pinned Tiny model's PCM-to-mel and lang_detect APIs without transcription; returns a detected code and uncalibrated model score",
+      "status": "implemented-unverified",
+      "targets": [
+        "x86_64-unknown-linux-gnu"
+      ],
+      "fixture_status": "Hosted Linux x64 FLEURS evaluation passed in workflow 46366695875: 78/80 correct (97.50%) across 20 deterministic dev utterances each in de_de, es_419, fr_fr and it_it. Per-locale: German 18/20; Spanish, French, Italian 20/20 each. Confusion: German was labeled English once and French once; all 60 other utterances were correct. Runtime averaged 1.04–1.06 s/utterance; sampled peak RSS 294,632–295,588 KiB. The exact multilingual Tiny model SHA-256 is be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21. Inference ran as an unprivileged user in a Linux network namespace; no IPv4/IPv6 calls observed. See docs/VERIFICATION.md and the durable result JSON. This is a controlled read-speech sample, not a population-representative estimate; the model score is uncalibrated, and no other-language, noise, silence or device quality claim follows."
+    },
+    {
       "operation": "translate-to-english",
       "description": "Experimental offline speech-audio translation to English using the private multilingual Whisper Tiny model; not general text or multilingual translation",
       "status": "implemented-unverified",

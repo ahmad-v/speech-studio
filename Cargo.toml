@@ -34,7 +34,8 @@ default = ["gui", "audio-playback", "translation"]
 gui = ["dep:localwright-ui", "dep:iced", "dep:rfd"]
 asr = ["dep:whisper-rs"]
 audio-playback = ["dep:rodio", "dep:symphonia", "dep:cpal"]
-tts = ["dep:sherpa-onnx"]
+tts = []
+diarization = ["dep:sherpa-onnx"]
 translation = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:sentencepiece-rs"]
 
 [dev-dependencies]
@@ -45,3 +46,8 @@ gemm-common-017 = { package = "gemm-common", path = "vendor/gemm-common-0.17.1" 
 gemm-common-018 = { package = "gemm-common", path = "vendor/gemm-common-0.18.2" }
 whisper-rs-sys = { path = "vendor/whisper-rs-sys" }
 sherpa-onnx-sys = { path = "vendor/sherpa-onnx-sys" }
+
+[workspace]
+members = ["tts-worker"]
+default-members = ["."]
+resolver = "2"

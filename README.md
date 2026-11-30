@@ -15,6 +15,7 @@ This independent studio uses Localwright at source level. There is no separate m
 - UTF-8 SRT, WebVTT, LRC, JSON, and plain-text exchange, with bounded transcript and cue-range editing.
 - Unicode-aware transcript summaries and local language estimates.
 - Optional CPU Whisper integration. Model weights are not included in the baseline application or repository; the app never downloads models. A separate manual workflow can build short-lived, hash-verified English and multilingual expansion-pack artifacts.
+- The optional ASR build also exposes `detect-language`, which calls Whisper's native language-identification API without transcription. Its pinned Linux x64 FLEURS run scored 78/80 across four locales (20 controlled read-speech utterances each); this sample is not a broad accuracy claim. See [the measured result and limits](docs/VERIFICATION.md#direct-whisper-language-identification-evaluation).
 
 The project is intended to remain free, local and offline, without tracking, advertising, subscriptions or premium features. See [the manifesto](MANIFESTO.md) for the motivation behind it.
 

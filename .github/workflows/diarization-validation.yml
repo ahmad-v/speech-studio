@@ -52,7 +52,7 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: diarization-${{ runner.os }}-${{ runner.arch }}-rust-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock') }}-debug-tts
+          key: diarization-${{ runner.os }}-${{ runner.arch }}-rust-${{ hashFiles('rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock') }}-debug-diarization
 
       - name: Test model pack allowlist and pin checks
         run: python3 -m unittest discover -s packaging -p 'test_diarization_pack.py' -v
@@ -65,10 +65,10 @@ jobs:
             https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
 
       - name: Build the native application and optional sherpa engine
-        run: cargo build --locked --features tts --bin speech-studio --jobs 2
+        run: cargo build --locked --features diarization --bin speech-studio --jobs 2
 
       - name: Run diarization result normalization tests
-        run: 'cargo test --locked --features tts --lib diarization::tests:: -- --nocapture'
+        run: 'cargo test --locked --features diarization --lib diarization::tests:: -- --nocapture'
 
       - name: Assemble and install the offline model pack
         run: |
