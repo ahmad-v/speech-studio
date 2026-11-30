@@ -1,6 +1,7 @@
 """Tests for the extracted offline TTS bundle smoke-check harness."""
 import contextlib
 import io
+import sys
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,14 @@ class TtsPortableTests(unittest.TestCase):
             audio.setframerate(24_000)
             audio.writeframes(b"\x00\x00" * 24)
         return subprocess.CompletedProcess(command, 0, stdout="generated", stderr="")
+
+    @unittest.skipIf(sys.platform == "win32", "Windows does not expose RUSAGE_CHILDREN")
+    def test_child_rss_is_reported_in_kib(self):
+        from types import SimpleNamespace
+
+        with mock.patch("resource.getrusage", return_value=SimpleNamespace(ru_maxrss=12288)):
+            expected = 12 if sys.platform == "darwin" else 12288
+            self.assertEqual(portable.child_peak_rss_kib(), expected)
 
     def test_all_voices_generate_bounded_wav_and_preserve_existing_output(self):
         with mock.patch.object(portable.subprocess, "run", side_effect=self.run_command), \
