@@ -70,9 +70,33 @@ writes a bounded turns report; and `diarize-transcript` accepts the WAV as
 Input, an SRT path as Parameter, and a new JSON output. The native audio
 workspace exposes diarization for the loaded WAV and transcript, shows
 recording-local labels on cue rows, supports manual cue reassignment and speaker
-renaming, and saves a versioned speaker-labeled transcript JSON. Existing SRT
-and audio-workspace project formats are unchanged; speaker labels persist in
-the separate diarized transcript JSON. This new operation/UI integration still
-needs hosted compilation and workflow verification. Reference-corpus quality
-measurements remain outstanding; no diarization error-rate or general accuracy
-claim is made.
+renaming, and saves recording-local labels in normal audio-workspace schema v4;
+readers remain compatible with project schemas v1–v3. Check run 46327401077
+passed for commit `8177848582e3849d37267e1095c4e68c8f42a611`; offline installed
+pack inference passed on Linux x64 in workflow
+[46327395784](https://github.com/ahmad-v/speech-studio/actions/runs/46327395784).
+
+That run evaluated a deterministic six-utterance, two-narrator sequence
+derived from LibriSpeech test-clean (OpenSLR SLR12, CC BY 4.0), with 600 ms
+silence between read-audiobook turns. The downloaded 346,663,984-byte source
+archive passed its published MD5 and pinned SHA-256
+`39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23`; the
+assembled 40,345 ms mono fixture SHA-256 is
+`230e4f03ea9fdab597c82e731561cc4f0f8d9d530440c1d9201b77ad1167afc5`. The
+offline pack uses sherpa-onnx 2.0.3, segmentation model SHA-256
+`d582f4b4c6b48205de7e0643c57df0df5615a3c176189be3fc461e9d18827b5d`, and
+speaker embedding model SHA-256
+`f1ee61be04000b50392a63442e5dd9feaea7e81dddd494d3647cf1c3d88a1498`.
+
+Using 10 ms frames, a 250 ms half-window collar around reference boundaries,
+and excluding overlapping reference frames, the observed DER was 28.15%:
+3,440 ms missed speech, 0 ms false alarm, 6,240 ms speaker confusion, and
+34,390 ms scored reference speaker time. Inference took 8.381 seconds (RTF
+0.208) and sampled peak process-tree RSS was 221,856 KiB at 50 ms intervals.
+The trace found no IPv4/IPv6 network calls. RSS sampling may miss brief peaks
+and tracing adds overhead. This controlled read-speech turn test is limited
+evidence, not spontaneous conversation, overlap/noise, broad speaker coverage,
+or a population-level accuracy claim. Speaker mapping differentiates speakers
+within this recording and does not identify people. Synthetic sequential-turn
+DER was 3.41%; it is a regression check, not accuracy evidence. The PR does not
+verify physical audio devices or installed desktop package lifecycle.

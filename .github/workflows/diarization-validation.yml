@@ -9,6 +9,10 @@ on:
       - "benchmarks/create_diarization_reference_fixture.py"
       - "benchmarks/evaluate_diarization_reference.py"
       - "benchmarks/fixtures/diarization-espeak-turns-v1.json"
+      - "benchmarks/create_librispeech_diarization_fixture.py"
+      - "benchmarks/run_diarization_inference.py"
+      - "benchmarks/fixtures/librispeech-diarization-test-clean-v1.json"
+      - "benchmarks/test_run_diarization_inference.py"
       - ".github/workflows/diarization-validation.yml"
   pull_request:
     types: [labeled, synchronize]
@@ -120,31 +124,84 @@ jobs:
           python3 benchmarks/create_diarization_reference_fixture.py \
             "$RUNNER_TEMP/diarization-reference.wav" \
             "$RUNNER_TEMP/diarization-reference.json"
-          timeout --signal=TERM 180 strace -f -qq -e trace=network -o "$RUNNER_TEMP/evaluation-network.trace" \
-            target/debug/speech-studio --cli diarize-speakers \
-            "$RUNNER_TEMP/diarization-reference.wav" \
-            "$RUNNER_TEMP/diarization-hypothesis.json" ''
-          ! grep -Eq 'socket\(AF_INET|socket\(AF_INET6|connect\(' "$RUNNER_TEMP/evaluation-network.trace"
           mkdir -p "$RUNNER_TEMP/diarization-evaluation"
+          python3 benchmarks/run_diarization_inference.py \
+            --binary target/debug/speech-studio \
+            --audio "$RUNNER_TEMP/diarization-reference.wav" \
+            --output "$RUNNER_TEMP/diarization-hypothesis.json" \
+            --network-trace "$RUNNER_TEMP/evaluation-network.trace" \
+            --resource-report "$RUNNER_TEMP/diarization-evaluation/inference-runtime.json"
+          ! grep -Eq 'socket\(AF_INET|socket\(AF_INET6|connect\(' "$RUNNER_TEMP/evaluation-network.trace"
           python3 benchmarks/evaluate_diarization_reference.py \
             "$RUNNER_TEMP/diarization-reference.wav" \
             "$RUNNER_TEMP/diarization-reference.json" \
             "$RUNNER_TEMP/diarization-hypothesis.json" \
             packaging/diarization/manifest.json \
             "$RUNNER_TEMP/diarization-evaluation/metrics.json" \
-            --collar-ms 250 --frame-ms 10 --offline-network-checked
+            --collar-ms 250 --frame-ms 10 --offline-network-checked \
+            --runtime-report "$RUNNER_TEMP/diarization-evaluation/inference-runtime.json"
           cp "$RUNNER_TEMP/diarization-reference.json" \
             "$RUNNER_TEMP/diarization-evaluation/reference-manifest.json"
           python3 - "$RUNNER_TEMP/diarization-evaluation/metrics.json" <<'PY'
           import json, math, sys
           result = json.load(open(sys.argv[1], encoding="utf-8"))
           metrics = result["metrics"]
+          runtime = result["inference_runtime"]
           assert math.isfinite(metrics["der"])
           assert metrics["components_ms"]["reference_speaker_time"] > 0
+          assert runtime["wall_seconds"] > 0 and runtime["real_time_factor"] > 0
+          assert runtime["peak_sampled_process_tree_rss_kib"] > 0
           assert result["execution"]["audio_not_distributed"] is True
           assert result["execution"]["network_trace_checked_no_ipv4_ipv6_calls"] is True
           print(f"Synthetic reference DER: {metrics['der_percent']:.2f}% (miss={metrics['components_ms']['missed_speech']:.0f} ms, false alarm={metrics['components_ms']['false_alarm_speech']:.0f} ms, confusion={metrics['components_ms']['speaker_confusion']:.0f} ms)")
           print("This deterministic synthetic sequential-turn result is a regression measure, not a natural-speech accuracy estimate.")
+          PY
+
+      - name: Evaluate independently speaker-labeled natural read speech
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --max-filesize 400000000 \
+            --output "$RUNNER_TEMP/librispeech-test-clean.tar.gz" \
+            https://www.openslr.org/resources/12/test-clean.tar.gz
+          mkdir -p "$RUNNER_TEMP/librispeech-evaluation"
+          python3 benchmarks/create_librispeech_diarization_fixture.py \
+            "$RUNNER_TEMP/librispeech-test-clean.tar.gz" \
+            "$RUNNER_TEMP/librispeech-reference.wav" \
+            "$RUNNER_TEMP/librispeech-reference.json"
+          mkdir -p "$RUNNER_TEMP/librispeech-evaluation"
+          python3 benchmarks/run_diarization_inference.py \
+            --binary target/debug/speech-studio \
+            --audio "$RUNNER_TEMP/librispeech-reference.wav" \
+            --output "$RUNNER_TEMP/librispeech-hypothesis.json" \
+            --network-trace "$RUNNER_TEMP/librispeech-network.trace" \
+            --resource-report "$RUNNER_TEMP/librispeech-evaluation/inference-runtime.json"
+          ! grep -Eq 'socket\(AF_INET|socket\(AF_INET6|connect\(' "$RUNNER_TEMP/librispeech-network.trace"
+          python3 benchmarks/evaluate_diarization_reference.py \
+            "$RUNNER_TEMP/librispeech-reference.wav" \
+            "$RUNNER_TEMP/librispeech-reference.json" \
+            "$RUNNER_TEMP/librispeech-hypothesis.json" \
+            packaging/diarization/manifest.json \
+            "$RUNNER_TEMP/librispeech-evaluation/metrics.json" \
+            --collar-ms 250 --frame-ms 10 --offline-network-checked \
+            --runtime-report "$RUNNER_TEMP/librispeech-evaluation/inference-runtime.json"
+          cp "$RUNNER_TEMP/librispeech-reference.json" \
+            "$RUNNER_TEMP/librispeech-evaluation/reference-manifest.json"
+          python3 - "$RUNNER_TEMP/librispeech-evaluation/metrics.json" <<'PY'
+          import json, math, sys
+          result = json.load(open(sys.argv[1], encoding="utf-8"))
+          metrics = result["metrics"]
+          runtime = result["inference_runtime"]
+          assert result["evaluation"] == "controlled_natural_speech_diarization_reference"
+          assert math.isfinite(metrics["der"])
+          assert metrics["components_ms"]["reference_speaker_time"] > 0
+          assert runtime["wall_seconds"] > 0 and runtime["real_time_factor"] > 0
+          assert runtime["peak_sampled_process_tree_rss_kib"] > 0
+          assert result["execution"]["audio_not_distributed"] is True
+          assert result["execution"]["network_trace_checked_no_ipv4_ipv6_calls"] is True
+          print(f"LibriSpeech controlled natural-speech DER: {metrics['der_percent']:.2f}% (miss={metrics['components_ms']['missed_speech']:.0f} ms, false alarm={metrics['components_ms']['false_alarm_speech']:.0f} ms, confusion={metrics['components_ms']['speaker_confusion']:.0f} ms)")
+          print(f"Inference: {runtime['wall_seconds']:.2f}s, RTF {runtime['real_time_factor']:.3f}, sampled peak process-tree RSS {runtime['peak_sampled_process_tree_rss_kib']} KiB")
+          print("This is a six-utterance read-speech turn test, not spontaneous-conversation or population-level diarization evidence.")
           PY
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -158,5 +215,12 @@ jobs:
         with:
           name: speech-studio-diarization-synthetic-reference-metrics
           path: ${{ runner.temp }}/diarization-evaluation/
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: speech-studio-diarization-librispeech-reference-metrics
+          path: ${{ runner.temp }}/librispeech-evaluation/
           if-no-files-found: error
           retention-days: 30
