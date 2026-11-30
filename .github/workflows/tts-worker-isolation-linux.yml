@@ -1,4 +1,4 @@
-name: Isolated Sherpa inference worker (Linux x64)
+name: Isolated combined speech engines (Linux)
 
 on:
   pull_request:
@@ -21,6 +21,14 @@ on:
       - 'src/translation.rs'
       - '.github/workflows/tts-worker-isolation-linux.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: Native Linux target for combined offline inference
+        type: choice
+        required: true
+        options:
+          - linux-x64
+          - linux-arm64
 
 permissions:
   contents: read
@@ -30,18 +38,36 @@ defaults:
     shell: bash
 
 concurrency:
-  group: tts-worker-isolation-${{ github.ref }}
+  group: tts-worker-isolation-${{ github.ref }}-${{ inputs.target || 'linux-x64' }}
   cancel-in-progress: false
 
 jobs:
-  linux-x64:
-    name: Combined ASR and translation host + isolated Sherpa worker (Linux x64)
-    runs-on: ubuntu-24.04
+  combined-inference:
+    name: Combined ASR, TTS, translation and diarization (${{ matrix.label }})
+    if: >-
+      (github.event_name == 'pull_request' && matrix.label == 'linux-x64') ||
+      (github.event_name == 'workflow_dispatch' && inputs.target == matrix.label)
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-x64
+            runner: ubuntu-24.04
+            arch: X64
+          - label: linux-arm64
+            runner: ubuntu-24.04-arm
+            arch: ARM64
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+
+      - name: Verify native runner architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: test "$RUNNER_ARCH" = "$EXPECTED_ARCH"
 
       - name: Install native tools
         run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev strace espeak-ng ffmpeg
@@ -236,7 +262,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: speech-studio-isolated-tts-worker-linux-x64
+          name: speech-studio-combined-inference-${{ matrix.label }}
           path: |
             dist/tts-worker/
             ${{ runner.temp }}/isolated-speech-app/engines/manifest.json
