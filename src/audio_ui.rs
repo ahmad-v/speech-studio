@@ -235,15 +235,15 @@ struct State {
     tts_busy: bool,
     #[cfg(feature = "tts")]
     tts_progress: Arc<AtomicUsize>,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     diarization_job: Job,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     diarization_busy: bool,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     diarized: Option<crate::diarization::DiarizedTranscript>,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     speaker_index_text: String,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     speaker_label_text: String,
 }
 
@@ -312,15 +312,15 @@ impl State {
                 tts_busy: false,
                 #[cfg(feature = "tts")]
                 tts_progress: Arc::new(AtomicUsize::new(0)),
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 diarization_job: Job::new(),
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 diarization_busy: false,
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 diarized: None,
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 speaker_index_text: String::new(),
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 speaker_label_text: String::new(),
             },
             initial_task,
@@ -367,7 +367,7 @@ impl State {
                 self.seek_value_ms = None;
                 self.linked_audio = None;
                 self.notice.clear();
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 {
                     self.diarization_job.cancel();
                     self.diarization_busy = false;
@@ -469,7 +469,7 @@ impl State {
                             match self.cues.replace_all(segments) {
                                 Ok(()) => {
                                     self.speaker_metadata = None;
-                                    #[cfg(feature = "tts")]
+                                    #[cfg(feature = "diarization")]
                                     {
                                         self.diarized = None;
                                     }
@@ -547,7 +547,7 @@ impl State {
                 self.tts_job.cancel();
                 self.notice = "Speech synthesis cancellation requested.".into();
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::DiarizeTranscript => {
                 if self.diarization_busy {
                     self.notice = "Speaker diarization is already running.".into();
@@ -572,12 +572,12 @@ impl State {
                     self.notice = "Open an audio file before diarization.".into();
                 }
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::CancelDiarization => {
                 self.diarization_job.cancel();
                 self.notice = "Diarization cancellation requested; native inference checks after its bounded call.".into();
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::DiarizationFinished(result) => {
                 self.diarization_busy = false;
                 match result {
@@ -612,11 +612,11 @@ impl State {
                     Err(error) => self.notice = format!("Speaker diarization failed: {error}"),
                 }
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::SpeakerIndexChanged(value) => self.speaker_index_text = value,
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::SpeakerLabelChanged(value) => self.speaker_label_text = value,
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::RenameSpeaker => {
                 let Some(document) = self.diarized.as_mut() else {
                     self.notice = "Run diarization before editing speaker labels.".into();
@@ -639,7 +639,7 @@ impl State {
                     Err(_) => self.notice = "Enter a zero-based speaker index.".into(),
                 }
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::AssignCueSpeaker => {
                 let Some(cue_index) = self.selected_cue else {
                     self.notice = "Select a transcript cue to assign a speaker.".into();
@@ -669,7 +669,7 @@ impl State {
                     }
                 }
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::SaveDiarizedTranscript => {
                 if self
                     .diarized
@@ -691,7 +691,7 @@ impl State {
                     );
                 }
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::DiarizedTranscriptPath(Some(path)) => {
                 if !path
                     .extension()
@@ -725,7 +725,7 @@ impl State {
                     }
                 }
             }
-            #[cfg(feature = "tts")]
+            #[cfg(feature = "diarization")]
             Message::DiarizedTranscriptPath(None) => {}
             Message::RecordDialog => {
                 return Task::perform(
@@ -770,7 +770,7 @@ impl State {
             }
             Message::TranscriptPicked(Some(path)) => match load_transcript(&path) {
                 Ok(project) => {
-                    #[cfg(feature = "tts")]
+                    #[cfg(feature = "diarization")]
                     let loaded_diarization = match project
                         .speaker_metadata
                         .as_ref()
@@ -783,7 +783,7 @@ impl State {
                             return Task::none();
                         }
                     };
-                    #[cfg(feature = "tts")]
+                    #[cfg(feature = "diarization")]
                     {
                         self.diarization_job.cancel();
                         self.diarization_busy = false;
@@ -839,7 +839,7 @@ impl State {
                 );
             }
             Message::ProjectSavePath(Some(path)) => {
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 let current_speaker_metadata: Result<
                     Option<WorkspaceSpeakerMetadata>,
                     String,
@@ -848,7 +848,7 @@ impl State {
                     .as_ref()
                     .map(|document| workspace_speaker_metadata(document, self.cues.cues()))
                     .transpose();
-                #[cfg(not(feature = "tts"))]
+                #[cfg(not(feature = "diarization"))]
                 let current_speaker_metadata: Result<
                     Option<WorkspaceSpeakerMetadata>,
                     String,
@@ -900,7 +900,7 @@ impl State {
                     let (start, end, text) = (cue.start, cue.end, cue.text.clone());
                     self.notice.clear();
                     self.selected_cue = Some(index);
-                    #[cfg(feature = "tts")]
+                    #[cfg(feature = "diarization")]
                     {
                         self.speaker_index_text = self
                             .diarized
@@ -1149,7 +1149,7 @@ impl State {
                     " "
                 };
                 let cue_text = cue.text.chars().take(120).collect::<String>();
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 let speaker = self
                     .diarized
                     .as_ref()
@@ -1162,7 +1162,7 @@ impl State {
                     })
                     .map(|label| format!("[{label}] "))
                     .unwrap_or_default();
-                #[cfg(not(feature = "tts"))]
+                #[cfg(not(feature = "diarization"))]
                 let speaker = String::new();
                 button(text(format!(
                     "{marker} {:>4}  {}–{}  {speaker}{cue_text}",
@@ -1281,7 +1281,7 @@ impl State {
             text(format!("Synthesis progress: {}% · Requires the separately installed offline voice pack. New WAV output never replaces an existing file.", self.tts_progress.load(Ordering::Relaxed))),
         ].spacing(8);
 
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         let diarization_controls = column![
             text("Offline speaker diarization · labels are recording-local, not identity recognition. Save the workspace project to retain speaker assignments."),
             row![
@@ -1469,7 +1469,7 @@ impl State {
                 let controls = controls.push(asr_controls);
                 #[cfg(feature = "tts")]
                 let controls = controls.push(tts_controls);
-                #[cfg(feature = "tts")]
+                #[cfg(feature = "diarization")]
                 let controls = controls.push(diarization_controls);
                 controls
             })
@@ -1490,7 +1490,7 @@ impl Drop for State {
     fn drop(&mut self) {
         #[cfg(feature = "tts")]
         self.tts_job.cancel();
-        #[cfg(feature = "tts")]
+        #[cfg(feature = "diarization")]
         self.diarization_job.cancel();
         #[cfg(feature = "asr")]
         self.transcription_job.cancel();
@@ -1591,7 +1591,7 @@ fn tts_task(
     )
 }
 
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 fn diarization_task(path: PathBuf, cues: Vec<Segment>, job: Job) -> Task<Message> {
     Task::perform(
         async move {
@@ -1671,23 +1671,23 @@ enum Message {
     TtsFinished(PathBuf, String, std::result::Result<usize, String>),
     #[cfg(feature = "tts")]
     CancelTts,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     DiarizeTranscript,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     CancelDiarization,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     DiarizationFinished(std::result::Result<crate::diarization::DiarizedTranscript, String>),
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     SpeakerIndexChanged(String),
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     SpeakerLabelChanged(String),
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     RenameSpeaker,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     AssignCueSpeaker,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     SaveDiarizedTranscript,
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     DiarizedTranscriptPath(Option<PathBuf>),
     Tick,
 }
@@ -1699,7 +1699,7 @@ fn load_transcript(path: &Path) -> Result<DecodedWorkspaceProject, String> {
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
     let project = decode_workspace_project(&bytes, is_json)?;
-    #[cfg(feature = "tts")]
+    #[cfg(feature = "diarization")]
     if let Some(metadata) = project.speaker_metadata.as_ref() {
         diarized_from_workspace(&project.segments, metadata)?;
     }
@@ -1732,7 +1732,7 @@ fn save_project(
     write_bytes(path, &bytes).map_err(|error| error.message)
 }
 
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 fn workspace_speaker_metadata(
     document: &crate::diarization::DiarizedTranscript,
     cues: &[Segment],
@@ -1764,7 +1764,7 @@ fn workspace_speaker_metadata(
     })
 }
 
-#[cfg(feature = "tts")]
+#[cfg(feature = "diarization")]
 fn diarized_from_workspace(
     cues: &[Segment],
     metadata: &WorkspaceSpeakerMetadata,
@@ -2165,7 +2165,7 @@ fn start_session(clip: &PlaybackClip, seek_ms: u64) -> Result<Session, String> {
     })
 }
 
-#[cfg(all(test, feature = "tts"))]
+#[cfg(all(test, feature = "diarization"))]
 mod speaker_workspace_tests {
     use super::*;
 

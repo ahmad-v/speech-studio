@@ -4358,6 +4358,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "sherpa-onnx",
  "symphonia",
  "tempfile",
  "unicode-segmentation",
