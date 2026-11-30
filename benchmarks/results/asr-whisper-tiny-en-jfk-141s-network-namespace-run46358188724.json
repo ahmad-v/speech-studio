@@ -68,7 +68,19 @@
     "build_profile": "release CPU",
     "inference_threads": 2,
     "artifact_id": 15349765629,
-    "artifact_sha256": "f786fd7420bdce627c2dcbb5a842e490225ae676297ba61a743b5a09409b706e"
+    "artifact_sha256": "f786fd7420bdce627c2dcbb5a842e490225ae676297ba61a743b5a09409b706e",
+    "evaluated_inference_commit": "b348c1a41c871e68f3c05b8f96f7482a8c7f63f6",
+    "later_pull_request_commits": [
+      {
+        "sha": "b3f495a0324fe09fd3b51773e6246d90d403644e",
+        "scope": "Updated workflow configuration regression assertions only; no inference or namespace implementation changes."
+      },
+      {
+        "sha": "694b045382c560eb80bf943483d5ed397989da0e",
+        "scope": "Persisted this workflow result, its documentation, and a result-integrity regression test; no inference implementation changes."
+      }
+    ],
+    "source_commit_distinction": "Inference and namespace behavior were exercised at b348c1a; the two later commits listed above only add tests and durable result documentation."
   },
   "offline_evidence": "Inference ran in a fresh Linux network namespace created by unshare --net, as the unprivileged runner UID/GID. strace followed the evaluator and ASR child; the trace contained no IPv4/IPv6 socket or network-address attempts. Build, model acquisition, and pack installation occurred before isolation.",
   "limitations": [

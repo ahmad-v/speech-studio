@@ -38,6 +38,11 @@ class RecordedAsrEvaluationTests(unittest.TestCase):
             (root / "results/asr-whisper-tiny-en-jfk-141s-network-namespace-run46358188724.json").read_text()
         )
         self.assertEqual(result["workflow"]["run_id"], 46358188724)
+        self.assertEqual(
+            result["workflow"]["evaluated_inference_commit"],
+            "b348c1a41c871e68f3c05b8f96f7482a8c7f63f6",
+        )
+        self.assertEqual(len(result["workflow"]["later_pull_request_commits"]), 2)
         self.assertEqual(result["network_isolation"], "isolated-linux-network-namespace")
         self.assertEqual(result["model"]["installed_file_sha256"], result["model"]["sha256"])
         self.assertEqual(result["audio"]["sha256"], "a9ac5238ded52f67ce9233db976e3a8ecaf479f9ec3352fed281eb2d66cda37c")
