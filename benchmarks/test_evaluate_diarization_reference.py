@@ -159,11 +159,28 @@ class DiarizationReferenceScorerTests(unittest.TestCase):
                 encoding="utf-8",
             )
             output_path = root / "metrics.json"
+            runtime_path = root / "runtime.json"
+            runtime_path.write_text(
+                json.dumps({
+                    "wall_seconds": 3.0,
+                    "peak_sampled_process_tree_rss_kib": 2048,
+                    "rss_sampling_interval_ms": 50,
+                    "rss_samples": 60,
+                    "measurement": "unit fixture",
+                }),
+                encoding="utf-8",
+            )
             metrics = evaluate_files(
                 audio_path, reference_path, hypothesis_path, pack_path,
-                output_path, collar_ms=0, frame_ms=100,
+                output_path, collar_ms=0, frame_ms=100, runtime_report_path=runtime_path,
             )
             self.assertEqual(metrics["metrics"]["der"], 0.0)
+            self.assertEqual(metrics["inference_runtime"]["real_time_factor"], 1.5)
+            self.assertEqual(metrics["inference_runtime"]["peak_sampled_process_tree_rss_kib"], 2048)
+            self.assertEqual(
+                metrics["inference_runtime_report_sha256"],
+                hashlib.sha256(runtime_path.read_bytes()).hexdigest(),
+            )
             self.assertFalse(metrics["execution"]["network_trace_checked_no_ipv4_ipv6_calls"])
             self.assertEqual(metrics["hypothesis_sha256"], hashlib.sha256(hypothesis_path.read_bytes()).hexdigest())
             self.assertEqual(json.loads(output_path.read_text())["model_files"][0]["sha256"], "a" * 64)

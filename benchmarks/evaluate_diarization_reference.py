@@ -172,7 +172,17 @@ def score_turns(
     }
 
 
-def evaluate_files(audio_path: Path, reference_path: Path, hypothesis_path: Path, pack_manifest_path: Path, output_path: Path, collar_ms: int = 250, frame_ms: int = 10, offline_network_checked: bool = False) -> dict:
+def evaluate_files(
+    audio_path: Path,
+    reference_path: Path,
+    hypothesis_path: Path,
+    pack_manifest_path: Path,
+    output_path: Path,
+    collar_ms: int = 250,
+    frame_ms: int = 10,
+    offline_network_checked: bool = False,
+    runtime_report_path: Path | None = None,
+) -> dict:
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
     hypothesis = json.loads(hypothesis_path.read_text(encoding="utf-8"))
     pack = json.loads(pack_manifest_path.read_text(encoding="utf-8"))
@@ -204,6 +214,25 @@ def evaluate_files(audio_path: Path, reference_path: Path, hypothesis_path: Path
         sample_count=sample_count, sample_rate_hz=rate,
         collar_ms=collar_ms, frame_ms=frame_ms,
     )
+    inference_runtime = None
+    runtime_report_sha256 = None
+    if runtime_report_path is not None:
+        runtime_report = json.loads(runtime_report_path.read_text(encoding="utf-8"))
+        wall_seconds = runtime_report.get("wall_seconds")
+        peak_rss_kib = runtime_report.get("peak_sampled_process_tree_rss_kib")
+        if (
+            not isinstance(wall_seconds, (int, float))
+            or not 0 < wall_seconds < 24 * 60 * 60
+            or not isinstance(peak_rss_kib, int)
+            or peak_rss_kib <= 0
+            or runtime_report.get("rss_samples", 0) <= 0
+        ):
+            raise ValueError("Diarization runtime/RSS report is invalid")
+        inference_runtime = {
+            **runtime_report,
+            "real_time_factor": wall_seconds / max(0.001, sample_count / rate),
+        }
+        runtime_report_sha256 = sha256(runtime_report_path)
     result = {
         "evaluation": reference.get("evaluation_class", "controlled_synthetic_diarization_reference"),
         "scorer_version": SCORER_VERSION,
@@ -224,6 +253,8 @@ def evaluate_files(audio_path: Path, reference_path: Path, hypothesis_path: Path
         ],
         "scoring_policy": reference["scoring_policy"],
         "metrics": metrics,
+        "inference_runtime": inference_runtime,
+        "inference_runtime_report_sha256": runtime_report_sha256,
         "execution": {
             "platform": platform.platform(),
             "machine": platform.machine(),
@@ -255,10 +286,16 @@ def main() -> int:
         "--offline-network-checked", action="store_true",
         help="Record that the caller independently verified no IPv4/IPv6 calls during inference",
     )
+    parser.add_argument(
+        "--runtime-report",
+        type=Path,
+        help="JSON report from run_diarization_inference.py for wall-time/RSS evidence",
+    )
     args = parser.parse_args()
     result = evaluate_files(
         args.audio, args.reference, args.hypothesis, args.pack_manifest,
         args.output, args.collar_ms, args.frame_ms, args.offline_network_checked,
+        args.runtime_report,
     )
     print(json.dumps(result, indent=2))
     return 0
