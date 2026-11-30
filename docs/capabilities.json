@@ -195,7 +195,7 @@
       "targets": [
         "x86_64-unknown-linux-gnu"
       ],
-      "fixture_status": "Offline application-relative English inference has a prior Linux x64 smoke; ASR-enabled optional build and tests passed five-target CI at prior validated source; model distribution now verifies/install-tests the English and multilingual packs, while multilingual accuracy and resource measurements remain unverified"
+      "fixture_status": "Offline application-relative English inference has a prior Linux x64 smoke; ASR-enabled optional build and tests passed five-target CI at prior validated source; model distribution verifies/install-tests the English and multilingual packs. The pinned multilingual Tiny model passed an 80-record Linux x64 FLEURS run (20 deterministic German/French/Italian/Latin American Spanish samples each), recording per-language WER/CER, runtime and sampled RSS in workflow 46327571348; no IP network calls were observed. This is controlled read-speech evidence, not population-representative accuracy; language-identification, timestamp, noise/silence, other-target inference and package lifecycle remain unverified."
     },
     {
       "operation": "translate-to-english",
