@@ -63,4 +63,3 @@ Diarization evaluation workflow [46327395784](https://github.com/ahmad-v/speech-
 ## TTS pack quality-smoke telemetry
 
 The `Offline TTS development bundle` workflow's extracted-pack lifecycle artifacts include `TTS_PERFORMANCE_SMOKE.json` beside each unsigned portable archive. The JSON records the pinned voice pack revision and manifest digest, target triple, eight existing pronunciation-oriented smoke cases, WAV format/duration, per-case wall time and real-time factor, existing-output preservation, and compressed/extracted archive sizes. Hosts exposing Python `RUSAGE_CHILDREN` also report the maximum reaped CLI-child RSS (Linux/macOS); Windows reports memory unavailable. This is a process high-water observation, not sampled aggregate process-tree memory or a quota. These checks establish synthesis and resource-smoke evidence only; they do not measure intelligibility, naturalness, or physical audio playback.
-
