@@ -73,8 +73,8 @@ class OfflineEngineOverlayTests(unittest.TestCase):
                 (app / "engines" / "manifest.json").write_text(json.dumps({
                     "schema_version": 1,
                     "engines": [{
-                        "id": "speech-studio-tts-worker",
-                        "version": "sherpa-onnx-2.0.3-worker-v1",
+                        "id": "speech-studio-sherpa-worker",
+                        "version": "sherpa-onnx-2.0.3-worker-v2",
                         "executable": worker.name,
                         "sha256": hashlib.sha256(worker.read_bytes()).hexdigest(),
                         "health_check_args": ["health"],
@@ -96,8 +96,8 @@ class OfflineEngineOverlayTests(unittest.TestCase):
             worker.write_bytes(b"worker")
             worker.chmod(0o755)
             descriptor = {
-                "id": "speech-studio-tts-worker",
-                "version": "sherpa-onnx-2.0.3-worker-v1",
+                "id": "speech-studio-sherpa-worker",
+                "version": "sherpa-onnx-2.0.3-worker-v2",
                 "executable": worker.name,
                 "sha256": hashlib.sha256(worker.read_bytes()).hexdigest(),
                 "health_check_args": ["health"],

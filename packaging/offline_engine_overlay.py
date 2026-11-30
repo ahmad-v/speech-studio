@@ -184,8 +184,8 @@ def verify_tts_worker_manifest(engines: Path) -> dict:
         raise ValueError("Localwright TTS worker manifest has an unsupported schema")
     worker = entries[0]
     if (
-        worker.get("id") != "speech-studio-tts-worker"
-        or worker.get("version") != "sherpa-onnx-2.0.3-worker-v1"
+        worker.get("id") != "speech-studio-sherpa-worker"
+        or worker.get("version") != "sherpa-onnx-2.0.3-worker-v2"
         or not isinstance(worker.get("executable"), str)
     ):
         raise ValueError("Localwright TTS worker descriptor is not the pinned worker")

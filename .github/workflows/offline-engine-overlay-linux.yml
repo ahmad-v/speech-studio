@@ -140,7 +140,8 @@ jobs:
             --app-dir "$RUNNER_TEMP/staged-app" --overlay "$RUNNER_TEMP/offline-overlay" \
             | tee "$RUNNER_TEMP/install-report.json"
           python3 packaging/tts_worker_manifest.py \
-            "$RUNNER_TEMP/staged-app" "$RUNNER_TEMP/staged-app/speech-studio-tts-worker"
+            "$RUNNER_TEMP/staged-app" "$RUNNER_TEMP/staged-app/speech-studio-tts-worker" \
+            --include-diarization
           python3 - "$RUNNER_TEMP/staged-app" <<'PY'
           import sys
           from pathlib import Path
@@ -149,7 +150,7 @@ jobs:
           report = offline_engine_overlay.verify_installed_app(Path(sys.argv[1]))
           assert len(report['engines']) == 4
           offline_engine_overlay.verify_tts_worker_manifest(Path(sys.argv[1]) / 'engines')
-          print('Verified installed model overlay and hash-pinned Localwright TTS worker.')
+          print('Verified installed model overlay and hash-pinned Localwright Sherpa worker.')
           PY
           env -u LD_LIBRARY_PATH ldd "$RUNNER_TEMP/staged-app/speech-studio" \
             | tee "$RUNNER_TEMP/dynamic-dependencies.txt"
