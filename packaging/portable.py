@@ -16,6 +16,7 @@ from pathlib import Path
 from dependency_notices import collect
 from package import CFG, R, TARGETS, check_binary, payload, validate_host
 from tts_model_pack import MANIFEST as TTS_MANIFEST, verify_pack_directory
+from tts_worker_manifest import build as write_tts_worker_manifest
 from whisper_model_pack import DEFAULT_MODEL, MANIFESTS, load_manifest, stage_model
 
 
@@ -161,9 +162,16 @@ def main():
         type=Path,
         help="previously assembled, verified offline Kitten voice pack directory",
     )
+    parser.add_argument(
+        "--tts-worker",
+        type=Path,
+        help="separately linked private Sherpa worker for --tts-pack",
+    )
     args = parser.parse_args()
     if args.whisper_model_id != DEFAULT_MODEL and not args.whisper_model:
         parser.error("--whisper-model-id requires --whisper-model")
+    if bool(args.tts_pack) != bool(args.tts_worker):
+        parser.error("--tts-pack and --tts-worker must be supplied together")
 
     validate_host(args.target)
     name = CFG["name"]
@@ -183,6 +191,9 @@ def main():
         except (OSError, ValueError) as error:
             parser.error(str(error))
         editions.append(f"tts-{TTS_MANIFEST['id']}")
+        if not args.tts_worker.is_file():
+            parser.error("--tts-worker must point to a built private worker executable")
+        check_binary(args.tts_worker, args.target)
     edition = f"preview-{'-'.join(editions)}" if editions else "preview"
     stem = f"{name}-{CFG['package_version']}-{args.target}-{edition}"
     with tempfile.TemporaryDirectory(prefix="studio-portable-") as directory:
@@ -195,6 +206,12 @@ def main():
             except (OSError, ValueError) as error:
                 parser.error(str(error))
         if args.tts_pack:
+            worker_name = "speech-studio-tts-worker.exe" if windows else "speech-studio-tts-worker"
+            worker_destination = bundle / worker_name
+            shutil.copy2(args.tts_worker, worker_destination)
+            if not windows:
+                worker_destination.chmod(worker_destination.stat().st_mode | 0o111)
+            write_tts_worker_manifest(bundle, worker_destination)
             destination = bundle / "engines" / TTS_MANIFEST["id"]
             shutil.copytree(args.tts_pack, destination)
             verify_pack_directory(destination)

@@ -45,3 +45,8 @@ gemm-common-017 = { package = "gemm-common", path = "vendor/gemm-common-0.17.1" 
 gemm-common-018 = { package = "gemm-common", path = "vendor/gemm-common-0.18.2" }
 whisper-rs-sys = { path = "vendor/whisper-rs-sys" }
 sherpa-onnx-sys = { path = "vendor/sherpa-onnx-sys" }
+
+[workspace]
+members = ["tts-worker"]
+default-members = ["."]
+resolver = "2"

@@ -80,14 +80,20 @@ jobs:
           dictionary_license="$RUNNER_TEMP/CMUDICT-LICENSE"
           output="$RUNNER_TEMP/tts-offline-smoke.wav"
           pack="$RUNNER_TEMP/tts-pack"
+          app="$RUNNER_TEMP/tts-app"
           curl --fail --location --retry 3 --output "$archive" https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2
           curl --fail --location --retry 3 --output "$dictionary" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
           curl --fail --location --retry 3 --output "$dictionary_license" https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/LICENSE
           python3 packaging/tts_model_pack.py "$archive" "$dictionary" "$dictionary_license" "$pack"
           cargo build --locked --features tts --bin speech-studio
+          cargo build --locked --package speech-studio-tts-worker
+          mkdir -p "$app"
+          cp target/debug/speech-studio "$app/speech-studio"
+          cp target/debug/speech-studio-tts-worker "$app/speech-studio-tts-worker"
+          python3 packaging/tts_worker_manifest.py "$app" "$app/speech-studio-tts-worker"
           mkdir -p target/debug/engines
-          cp -R "$pack/engines/tts-en-us-kitten-nano-v0_8-int8" target/debug/engines/
-          strace -f -qq -e trace=network -o "$RUNNER_TEMP/tts-offline.trace" timeout --signal=TERM --kill-after=5s 180s ./target/debug/speech-studio --cli synthesize-speech "" "$output" '{"text":"Hello, this is an offline speech synthesis check.","voice":"Jasper","speed":1.0}'
+          cp -R "$pack/engines/tts-en-us-kitten-nano-v0_8-int8" "$app/engines/"
+          strace -f -qq -e trace=network -o "$RUNNER_TEMP/tts-offline.trace" timeout --signal=TERM --kill-after=5s 180s "$app/speech-studio" --cli synthesize-speech "" "$output" '{"text":"Hello, this is an offline speech synthesis check.","voice":"Jasper","speed":1.0}'
           if grep -Eq 'socket\(|socketpair\(|connect\(|sendto\(|sendmsg\(' "$RUNNER_TEMP/tts-offline.trace"; then
             echo "Offline TTS attempted a network syscall" >&2
             cat "$RUNNER_TEMP/tts-offline.trace" >&2
