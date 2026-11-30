@@ -109,6 +109,16 @@ jobs:
           python3 packaging/offline_engine_overlay.py install \
             --app-dir "$RUNNER_TEMP/staged-app" --overlay "$RUNNER_TEMP/offline-overlay" \
             | tee "$RUNNER_TEMP/install-report.json"
+          env -u LD_LIBRARY_PATH ldd "$RUNNER_TEMP/staged-app/speech-studio" \
+            | tee "$RUNNER_TEMP/dynamic-dependencies.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/dynamic-dependencies.txt"; then
+            echo 'Staged application has an unresolved dynamic dependency' >&2
+            exit 1
+          fi
+          if grep -qi 'libpython' "$RUNNER_TEMP/dynamic-dependencies.txt"; then
+            echo 'Staged application unexpectedly depends on a Python runtime' >&2
+            exit 1
+          fi
           printf '%s\n' 'UNSIGNED INTERNAL DEVELOPMENT APP WITH FOUR VERIFIED OFFLINE ENGINE/MODEL PACKS. Not a release or installer.' \
             > "$RUNNER_TEMP/staged-app/PAYLOAD_STATUS.txt"
           du -sb "$RUNNER_TEMP/staged-app" "$RUNNER_TEMP/offline-overlay" | tee "$RUNNER_TEMP/asset-sizes.txt"
@@ -163,11 +173,18 @@ jobs:
           cp "$RUNNER_TEMP/asset-sizes.txt" "$RUNNER_TEMP/offline-evidence/asset-sizes.txt"
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
         with:
           name: speech-studio-linux-x64-installed-four-engine-offline-development
           path: |
             ${{ runner.temp }}/staged-app/
             ${{ runner.temp }}/offline-evidence/
-          if-no-files-found: error
+            ${{ runner.temp }}/offline-results/
+            ${{ runner.temp }}/summary.json
+            ${{ runner.temp }}/install-report.json
+            ${{ runner.temp }}/asset-sizes.txt
+            ${{ runner.temp }}/dynamic-dependencies.txt
+            ${{ runner.temp }}/network.trace
+          if-no-files-found: warn
           retention-days: 14
           compression-level: 0

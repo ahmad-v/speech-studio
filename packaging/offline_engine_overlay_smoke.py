@@ -136,6 +136,10 @@ def assert_no_overwrite(binary: Path, operation: str, args: list[str], output: P
 
 
 def execute(app: Path, audio: Path, diarization_audio: Path, output: Path) -> dict:
+    # setup-python modifies LD_LIBRARY_PATH for its own wheel-conversion tools.
+    # The staged Rust application must resolve only the host's declared native
+    # runtime libraries, not libraries injected by the build-only Python tool.
+    os.environ.pop("LD_LIBRARY_PATH", None)
     binary = app / overlay.APPLICATION
     manifest = overlay.verify_installed_app(app)
     if binary.is_symlink() or not binary.is_file():
